@@ -1,0 +1,67 @@
+\chapter{Results and Analysis}
+\label{chap:results}
+
+\lipsum[7-8]
+
+\section{Full-Width and Half-Width Figures}
+
+\lipsum[9][1-3] \Cref{fig:thesis-full} spans the full text width, while \cref{fig:thesis-half-pair} arranges two half-width subfigures side by side.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=\linewidth, height=5.4cm,
+      xlabel={Propagation distance $z$ [mm]},
+      ylabel={Normalized intensity $I / I_0$},
+      grid=major, grid style={dashed,gray!30},
+      legend pos=north east,
+      legend style={draw=none,fill=white,fill opacity=0.85}
+    ]
+      \addplot[thick,brigidPlotA,domain=0:5,samples=60] {exp(-0.2*x)};
+      \addlegendentry{Case A}
+      \addplot[thick,brigidPlotB,dashed,domain=0:5,samples=60] {exp(-0.35*x)};
+      \addlegendentry{Case B}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Full-width axial attenuation profile.}
+  \label{fig:thesis-full}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[width=\linewidth, height=4.2cm, xlabel={$r$}, ylabel={$I_1$}, grid=major, grid style={dashed,gray!30}]
+        \addplot[thick,brigidAccent,domain=-2:2,samples=50] {exp(-x^2)};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Half-width profile I.}
+    \label{fig:th-a}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[width=\linewidth, height=4.2cm, xlabel={$r$}, ylabel={$I_2$}, grid=major, grid style={dashed,gray!30}]
+        \addplot[thick,brigidPlotB,domain=-2:2,samples=50] {(1+0.5*x^2)^(-2)};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Half-width profile II.}
+    \label{fig:th-b}
+  \end{subfigure}
+  \caption{Side-by-side half-width subfigures comparing transverse profiles.}
+  \label{fig:thesis-half-pair}
+\end{figure}
+
+\section{Summary of Findings}
+
+\begin{itemize}
+  \item \lipsum[10][1]
+  \item \lipsum[10][2]
+\end{itemize}
+
+\begin{keypoint}[Key Takeaway]
+  \lipsum[11][1-2]
+\end{keypoint}

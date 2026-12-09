@@ -1,0 +1,6 @@
+$ENV{'TEXINPUTS'} = '../../core//:../../assets//:../../assets/logos//:../../assets/fonts//:' . ($ENV{'TEXINPUTS'} // '');
+my $has_luaotfload = `kpsewhich luaotfload-main.lua 2>/dev/null`;
+chomp($has_luaotfload);
+$pdf_mode = ($has_luaotfload ne '') ? 4 : 1;
+$pdflatex = 'pdflatex -interaction=nonstopmode -shell-escape %O %S';
+$lualatex = 'lualatex -interaction=nonstopmode -shell-escape %O %S';

@@ -1,0 +1,75 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-typography}[2026/12/09 Brigid typography and spacing]
+
+\RequirePackage{iftex}
+\RequirePackage{etoolbox}
+\RequirePackage{setspace}
+\RequirePackage{xurl}
+
+% Engine-aware encoding & PDF Unicode extraction map
+\ifPDFTeX
+  \RequirePackage[T1]{fontenc}
+  \RequirePackage[utf8]{inputenc}
+  \InputIfFileExists{glyphtounicode}{}{\relax}
+  \ifdef{\pdfgentounicode}{\pdfgentounicode=1}{}
+\fi
+
+\RequirePackage{csquotes}
+\RequirePackage[english]{babel}
+
+% Font presets (safe across pdflatex and lualatex)
+\newcommand{\brigid@font@pagella}{%
+  \RequirePackage{mathpazo}%
+  \RequirePackage{tgpagella}%
+  \RequirePackage[scale=0.92]{tgheros}%
+  \RequirePackage{tgcursor}%
+}
+
+\newcommand{\brigid@font@lmodern}{%
+  \RequirePackage{lmodern}%
+}
+
+\newcommand{\brigid@font@charter}{%
+  \RequirePackage{charter}%
+  \RequirePackage[scale=0.92]{tgheros}%
+  \RequirePackage{tgcursor}%
+}
+
+\newcommand{\brigid@font@termes}{%
+  \RequirePackage{tgtermes}%
+  \RequirePackage[scale=0.92]{tgheros}%
+  \RequirePackage{tgcursor}%
+}
+
+\newcommand{\brigid@applyfont}{%
+  \ifcsdef{brigid@font@\brigid@val{font}}{%
+    \csuse{brigid@font@\brigid@val{font}}%
+  }{%
+    \PackageWarning{brigid-typography}{Unknown font '\brigid@val{font}', falling back to lmodern}%
+    \brigid@font@lmodern%
+  }%
+}
+
+% Microtype improves justification, kerning, and margin alignment
+\RequirePackage{microtype}
+
+% Apply font, line spacing, and paragraph style at end of preamble
+\AtEndPreamble{%
+  \brigid@applyfont
+  % Line spacing
+  \brigid@ifmatch{spacing}{single}{\singlespacing}{%
+    \brigid@ifmatch{spacing}{onehalf}{\onehalfspacing}{%
+      \brigid@ifmatch{spacing}{double}{\doublespacing}{%
+        \setstretch{\brigid@val{spacing}}%
+      }%
+    }%
+  }%
+  % Paragraph spacing
+  \brigid@ifmatch{paragraph style}{skip}{%
+    \setlength{\parindent}{0pt}%
+    \setlength{\parskip}{0.55em plus 0.15em minus 0.1em}%
+  }{%
+    \setlength{\parindent}{1.5em}%
+    \setlength{\parskip}{0pt}%
+  }%
+}

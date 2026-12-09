@@ -1,0 +1,242 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-frontmatter}[2026/12/09 Brigid modular frontmatter and backmatter]
+
+\RequirePackage{etoolbox}
+\RequirePackage{mfirstuc}
+
+% Load bibliography engine cleanly at end of preamble so params.tex can choose natbib or biblatex
+\AtEndPreamble{%
+  \brigid@ifmatch{bib engine}{biblatex}{%
+    \IfFileExists{biblatex.sty}{%
+      \RequirePackage[backend=biber,style=\brigid@val{bib style}]{biblatex}%
+      \brigid@ifnotempty{bib file}{\addbibresource{\brigid@val{bib file}}}{}%
+    }{%
+      \PackageWarning{brigid-frontmatter}{biblatex.sty not found; falling back to natbib}%
+      \RequirePackage[numbers,sort&compress]{natbib}%
+    }%
+  }{%
+    \RequirePackage[numbers,sort&compress]{natbib}%
+    \brigid@ifmatch{bib style}{apalike}{%
+      \setcitestyle{authoryear,round}%
+    }{}%
+  }%
+}
+
+% Section header helper for unnumbered frontmatter pages (consistent with base Report_Template_1)
+\newcommand{\brigid@fmheading}[1]{%
+  \@ifundefined{chapter}{%
+    \begin{center}
+      {\Large\bfseries\color{brigidAccentDark}#1}
+    \end{center}
+    \vspace{1.2em}
+  }{%
+    \chapter*{#1}%
+    \addcontentsline{toc}{chapter}{#1}%
+  }%
+}
+
+% Helper: input file if key is set and file exists, otherwise run fallback
+\newcommand{\brigid@inputor}[3]{%
+  \ifstrempty{#1}{%
+    \brigid@ifnotempty{#2}{%
+      \input{\brigid@val{#2}}%
+    }{#3}%
+  }{%
+    \input{#1}%
+  }%
+}
+
+% ---------------- Abstract ----------------
+\newcommand{\BrigidAbstract}[1][]{%
+  \brigid@ifmatch{doc-class}{article}{%
+    % Compact framed abstract for articles
+    \begin{tcolorbox}[
+      enhanced, colback=brigidBg, colframe=brigidAccent,
+      leftrule=2.5pt, boxrule=0pt,
+      arc=2pt, left=10pt, right=10pt, top=8pt, bottom=8pt,
+      before skip=0.4em, after skip=1.0em
+    ]
+      {\sffamily\small\bfseries\color{brigidAccentDark}\MakeUppercase{Abstract}}\par\vspace{0.3em}
+      \small
+      \brigid@inputor{#1}{abstract file}{\brigid@val{abstract}}
+      \brigid@ifnotempty{keywords}{%
+        \par\vspace{0.5em}%
+        {\bfseries\color{brigidAccentDark}Keywords:} \textit{\brigid@val{keywords}}%
+      }{}%
+    \end{tcolorbox}
+  }{%
+    \clearpage
+    \brigid@fmheading{Abstract}
+    \brigid@inputor{#1}{abstract file}{\brigid@val{abstract}}
+    \brigid@ifnotempty{keywords}{%
+      \par\vspace{1.4em}
+      \begin{center}
+        {\large\bfseries\color{brigidAccentDark}Keywords}
+      \end{center}
+      \vspace{0.2em}
+      \noindent{\normalsize\brigid@val{keywords}\par}
+    }{}%
+  }%
+}
+
+% ---------------- Acknowledgement ----------------
+\newcommand{\BrigidAcknowledgement}[1][]{%
+  \clearpage
+  \brigid@fmheading{Acknowledgement}
+  \brigid@inputor{#1}{acknowledgement file}{%
+    I would like to express my sincere gratitude to \textbf{\brigid@val{faculty name}}%
+    \brigid@ifnotempty{faculty designation}{ (\brigid@val{faculty designation})}{}, %
+    for \brigid@val{faculty pronoun obj} continuous guidance, valuable insights, and encouragement throughout the course of this work. \ecapitalisewords{\brigid@val{faculty pronoun obj}} constructive feedback was instrumental in shaping and refining the quality of this work.%
+    \brigid@ifnotempty{university}{%
+      \par\vspace{0.6em}
+      I also extend my appreciation to \textbf{\brigid@val{university}} for providing the facilities and academic environment that enabled this work.%
+    }{}%
+    \par\vspace{2.2em}
+    \begin{flushright}
+      \textbf{\brigid@val{author}}%
+      \brigid@ifnotempty{author id}{\\ \brigid@val{author id}}{}%
+      \brigid@ifnotempty{place}{\\ \vspace{0.4em}\textit{\brigid@val{place}}}{}%
+      \\ \textit{\brigid@val{date}}
+    \end{flushright}
+  }%
+}
+
+% ---------------- Declaration (Thesis) ----------------
+\newcommand{\BrigidDeclaration}[1][]{%
+  \clearpage
+  \brigid@fmheading{Declaration}
+  \brigid@inputor{#1}{declaration file}{%
+    I, \textbf{\brigid@val{author}}%
+    \brigid@ifnotempty{author id}{ (Reg./Roll No. \textbf{\brigid@val{author id}})}{}, %
+    hereby declare that the work presented in this \brigid@val{type} entitled %
+    \textit{``\brigid@val{title}''} submitted to %
+    \brigid@ifnotempty{department}{\brigid@val{department}, }{}%
+    \brigid@ifnotempty{university}{\textbf{\brigid@val{university}}}{the institution}, %
+    is an authentic record of original work carried out by me under the supervision of %
+    \textbf{\brigid@val{faculty name}}%
+    \brigid@ifnotempty{faculty designation}{, \brigid@val{faculty designation}}{}. %
+    This work has not been submitted elsewhere for the award of any other degree or diploma.
+    \par\vspace{2.8em}
+    \begin{flushright}
+      \textbf{\brigid@val{author}}%
+      \brigid@ifnotempty{author id}{\\ \brigid@val{author id}}{}
+    \end{flushright}
+    \vspace{1.2em}
+    \begin{flushleft}
+      Date: \underline{\hspace{4cm}}\\[0.4em]
+      \brigid@ifnotempty{place}{Place: \brigid@val{place}}{}
+    \end{flushleft}
+  }%
+}
+
+% ---------------- Certificate (Thesis) ----------------
+\newcommand{\BrigidCertificate}[1][]{%
+  \clearpage
+  \brigid@fmheading{Certificate}
+  \brigid@inputor{#1}{certificate file}{%
+    This is to certify that the \brigid@val{type} entitled %
+    \textit{\textbf{``\brigid@val{title}''}} has been carried out by %
+    \textbf{\brigid@val{author}}%
+    \brigid@ifnotempty{author id}{ (\brigid@val{author id})}{}%
+    \brigid@ifnotempty{academic year}{ during the academic year \textbf{\brigid@val{academic year}}}{} %
+    in \brigid@val{fulfilment type} fulfilment of the requirements for %
+    \textbf{\brigid@val{fulfilment title}}%
+    \brigid@ifnotempty{university}{ at \textbf{\brigid@val{university}}}{}. %
+    To the best of my knowledge, this work is original and has not been submitted for any other degree or diploma.
+    \par\vspace{3.2em}
+    \begin{flushright}
+      \textbf{\brigid@val{faculty name}}%
+      \brigid@ifnotempty{faculty designation}{\\ \brigid@val{faculty designation}}{}%
+      \brigid@ifnotempty{faculty department}{\\ \brigid@val{faculty department}}{}%
+      \brigid@ifnotempty{university}{\\ \brigid@val{university}}{}
+    \end{flushright}
+    \vspace{1.2em}
+    \begin{flushleft}
+      Date: \underline{\hspace{4cm}}\\[0.4em]
+      \brigid@ifnotempty{place}{Place: \brigid@val{place}}{}
+    \end{flushleft}
+  }%
+}
+
+% ---------------- Validation Statement (Assignment / Progress Report) ----------------
+\newcommand{\BrigidValidation}[1][]{%
+  \clearpage
+  \brigid@fmheading{Validation}
+  \brigid@inputor{#1}{validation file}{%
+    I confirm that I have reviewed this work and that it is an accurate account of the analysis and results carried out under my supervision.
+    \par\vspace{2.5em}
+    \begin{flushright}
+      \textbf{\brigid@val{faculty name}}%
+      \brigid@ifnotempty{faculty designation}{\\ \brigid@val{faculty designation}}{}%
+      \brigid@ifnotempty{place}{\\ \textit{\brigid@val{place}}}{}%
+      \\ \textit{\brigid@val{date}}
+    \end{flushright}
+  }%
+}
+
+% ---------------- Orchestrated Frontmatter ----------------
+\newcommand{\BrigidFrontMatter}{%
+  \ifbool{brigid@b@show titlepage}{%
+    \BrigidTitle
+    \clearpage
+    \pagenumbering{roman}%
+  }{%
+    \BrigidTitle
+  }%
+  \begingroup
+  \setstretch{1.5}%
+  \ifbool{brigid@b@show declaration}{\BrigidDeclaration}{}%
+  \ifbool{brigid@b@show certificate}{\BrigidCertificate}{}%
+  \ifbool{brigid@b@show acknowledgement}{\BrigidAcknowledgement}{}%
+  \ifbool{brigid@b@show validation}{\BrigidValidation}{}%
+  \ifbool{brigid@b@show abstract}{\BrigidAbstract}{}%
+  \ifbool{brigid@b@show toc}{%
+    \clearpage
+    \tableofcontents
+  }{}%
+  \ifbool{brigid@b@show lof}{%
+    \clearpage
+    \listoffigures
+  }{}%
+  \ifbool{brigid@b@show lot}{%
+    \clearpage
+    \listoftables
+  }{}%
+  \endgroup
+  \ifbool{brigid@b@show titlepage}{%
+    \clearpage
+    \pagenumbering{arabic}%
+  }{}%
+}
+
+% ---------------- Orchestrated Backmatter ----------------
+% Usage: \BrigidBackMatter{references} (pass empty {} if no bibliography)
+\newcommand{\BrigidBackMatter}[1]{%
+  \ifstrempty{#1}{}{%
+    \clearpage
+    \begingroup
+    \singlespacing
+    \@ifpackageloaded{biblatex}{%
+      \printbibliography
+    }{%
+      \bibliographystyle{\brigid@val{bib style}}%
+      \bibliography{#1}%
+    }%
+    \endgroup
+  }%
+}
+
+% ---------------- Nomenclature / List of Symbols Helper ----------------
+% Usage: \begin{BrigidNomenclature} $E$ & Electric field envelope \\ ... \end{BrigidNomenclature}
+\newenvironment{BrigidNomenclature}[1][Nomenclature]{%
+  \clearpage
+  \brigid@fmheading{#1}%
+  \noindent\begin{tabularx}{\linewidth}{@{}l X@{}}
+}{%
+  \end{tabularx}%
+}
+
+% ---------------- External PDF Attachment Helper ----------------
+\newcommand{\BrigidAppendPDF}[2][pages=-]{%
+  \includepdf[#1]{#2}%
+}

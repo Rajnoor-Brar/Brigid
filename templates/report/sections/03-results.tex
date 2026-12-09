@@ -1,0 +1,86 @@
+\section{Results and Discussion}
+\label{sec:results}
+
+\lipsum[5-6]
+
+\subsection{Full-Width Analysis}
+
+\lipsum[7][1-3] \Cref{fig:report-full} illustrates a full-width profile across the entire text column.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=\linewidth, height=5.2cm,
+      xlabel={Coordinate $z$},
+      ylabel={Amplitude $A(z)$},
+      grid=major, grid style={dashed,gray!30},
+      legend pos=north east,
+      legend style={draw=none,fill=white,fill opacity=0.85}
+    ]
+      \addplot[thick,brigidPlotA,domain=0:6,samples=60] {exp(-0.25*x)*cos(deg(2*x))};
+      \addlegendentry{Analytical}
+      \addplot[thick,brigidPlotB,dashed,domain=0:6,samples=60] {exp(-0.28*x)*cos(deg(2*x))};
+      \addlegendentry{Numerical}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Full-width comparison between analytical prediction and numerical simulation.}
+  \label{fig:report-full}
+\end{figure}
+
+\subsection{Half-Width Subfigures and Extended Table}
+
+\lipsum[8][1-3]
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[
+        width=\linewidth, height=4.4cm,
+        xlabel={$x$}, ylabel={$y_1(x)$},
+        grid=major, grid style={dashed,gray!30}
+      ]
+        \addplot[thick,brigidAccent,domain=0:4,samples=50] {exp(-0.5*x)*cos(deg(2*x))};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Damped oscillatory response.}
+    \label{fig:sub-a}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[
+        width=\linewidth, height=4.4cm,
+        xlabel={$x$}, ylabel={$y_2(x)$},
+        grid=major, grid style={dashed,gray!30}
+      ]
+        \addplot[thick,brigidPlotB,domain=0:4,samples=50] {1 - exp(-x)};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Monotonic saturation curve.}
+    \label{fig:sub-b}
+  \end{subfigure}
+  \caption{Side-by-side half-width subfigures: (\subref{fig:sub-a}) transient oscillation and (\subref{fig:sub-b}) steady-state approach.}
+  \label{fig:results}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Full-width \texttt{tabularx} summary with wrapped text descriptions.}
+  \label{tab:report-summary}
+  \begin{tabularx}{\linewidth}{@{}l Y r@{}}
+    \toprule
+    \textbf{Scenario} & \textbf{Description} & \textbf{Metric} \\
+    \midrule
+    Baseline & \lipsum[9][1] & $0.942$ \\
+    Perturbed & \lipsum[9][2] & $0.887$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{remark}
+  \lipsum[10][1-2]
+\end{remark}

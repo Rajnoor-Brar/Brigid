@@ -1,0 +1,143 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-params}[2026/12/09 Brigid key-value parameterization]
+
+\RequirePackage{pgfkeys}
+\RequirePackage{etoolbox}
+
+% Helper to define a value-storing pgfkey under /brigid/
+% Access value via \brigid@val{key}
+\newcommand{\brigid@defkey}[2]{%
+  \expandafter\def\csname brigid@v@#1\endcsname{#2}%
+  \pgfkeys{/brigid/#1/.code={\expandafter\def\csname brigid@v@#1\endcsname{##1}}}%
+}
+
+% Helper to define a boolean pgfkey under /brigid/
+\newcommand{\brigid@defbool}[2]{%
+  \newbool{brigid@b@#1}%
+  \setbool{brigid@b@#1}{#2}%
+  \pgfkeys{/brigid/#1/.is choice,
+    /brigid/#1/true/.code={\setbool{brigid@b@#1}{true}},
+    /brigid/#1/false/.code={\setbool{brigid@b@#1}{false}},
+    /brigid/#1/.default=true
+  }%
+}
+
+% Public retrieval & conditional helpers
+\newcommand{\brigid@val}[1]{\csname brigid@v@#1\endcsname}
+\newcommand{\BrigidGet}[1]{\csname brigid@v@#1\endcsname}
+
+% Robust non-empty check on stored parameter value
+\newcommand{\brigid@ifnotempty}[3]{%
+  \expandafter\ifdefempty\csname brigid@v@#1\endcsname{#3}{#2}%
+}
+
+% Choice comparison helper: \brigid@ifeq{key}{target}{then}{else}
+\newcommand{\brigid@ifeq}[4]{%
+  \expandafter\ifstrequal\expandafter{\csname brigid@v@#1\endcsname}{#2}{#3}{#4}%
+}
+
+% Compare stored macro against string safely (expanding both sides)
+\newcommand{\brigid@ifmatch}[4]{%
+  \begingroup
+  \protected@edef\brigid@tmpa{\csname brigid@v@#1\endcsname}%
+  \protected@edef\brigid@tmpb{#2}%
+  \ifx\brigid@tmpa\brigid@tmpb
+    \endgroup#3%
+  \else
+    \endgroup#4%
+  \fi
+}
+
+% ---------------- Document Metadata ----------------
+\brigid@defkey{doc-class}{report}
+\brigid@defkey{lang}{english}
+\brigid@defkey{type}{Technical Report}
+\brigid@defkey{title}{Document Title}
+\brigid@defkey{pdf title}{}
+\brigid@defkey{subtitle}{}
+\brigid@defkey{date}{\today}
+\brigid@defkey{keywords}{}
+\brigid@defkey{abstract}{}
+\brigid@defkey{version}{}
+
+% ---------------- Author & Institution ----------------
+\brigid@defkey{author}{Author Name}
+\brigid@defkey{pdf author}{}
+\brigid@defkey{author id}{}
+\brigid@defkey{author email}{}
+\brigid@defkey{author url}{}
+\brigid@defkey{department}{}
+\brigid@defkey{university}{}
+\brigid@defkey{place}{}
+\brigid@defkey{logo}{}
+\brigid@defkey{logo width}{0.26}
+
+% ---------------- Faculty / Course / Fulfilment ----------------
+\brigid@defkey{faculty role}{Submitted to}
+\brigid@defkey{faculty name}{}
+\brigid@defkey{faculty designation}{}
+\brigid@defkey{faculty department}{}
+\brigid@defkey{faculty pronoun sub}{He}
+\brigid@defkey{faculty pronoun obj}{his}
+\brigid@defbool{show fulfilment}{false}
+\brigid@defkey{fulfilment type}{partial}
+\brigid@defkey{fulfilment of}{course}
+\brigid@defkey{fulfilment title}{}
+\brigid@defkey{academic year}{}
+
+% ---------------- Visual & Typographic Presets ----------------
+\brigid@defkey{theme}{classic}
+\brigid@defkey{font}{lmodern}
+\brigid@defkey{spacing}{onehalf}
+\brigid@defkey{margins}{normal}
+\brigid@defkey{title style}{academic}
+\brigid@defkey{header style}{rule}
+\brigid@defkey{paragraph style}{indent}
+\brigid@defkey{bib engine}{natbib}   % natbib | biblatex
+\brigid@defkey{bib style}{unsrtnat}
+\brigid@defkey{bib file}{references.bib}
+\brigid@defbool{page of total}{false}
+
+% ---------------- Frontmatter Toggles & Optional Files ----------------
+\brigid@defbool{show titlepage}{true}
+\brigid@defbool{show toc}{true}
+\brigid@defbool{show lof}{false}
+\brigid@defbool{show lot}{false}
+\brigid@defbool{show abstract}{true}
+\brigid@defbool{show acknowledgement}{false}
+\brigid@defbool{show declaration}{false}
+\brigid@defbool{show certificate}{false}
+\brigid@defbool{show validation}{false}
+\brigid@defkey{abstract file}{}
+\brigid@defkey{acknowledgement file}{}
+\brigid@defkey{declaration file}{}
+\brigid@defkey{certificate file}{}
+\brigid@defkey{validation file}{}
+
+% ---------------- Letter Parameters ----------------
+\brigid@defkey{letter style}{formal}
+\brigid@defkey{sender name}{}
+\brigid@defkey{sender title}{}
+\brigid@defkey{sender org}{}
+\brigid@defkey{sender address}{}
+\brigid@defkey{sender email}{}
+\brigid@defkey{sender phone}{}
+\brigid@defkey{sender url}{}
+\brigid@defkey{recipient name}{}
+\brigid@defkey{recipient title}{}
+\brigid@defkey{recipient org}{}
+\brigid@defkey{recipient address}{}
+\brigid@defkey{subject}{}
+\brigid@defkey{reference}{}
+\brigid@defkey{salutation}{Dear Sir/Madam,}
+\brigid@defkey{closing}{Sincerely,}
+\brigid@defkey{signature name}{}
+\brigid@defkey{signature title}{}
+\brigid@defkey{signature image}{}
+\brigid@defkey{enclosures}{}
+\brigid@defkey{cc}{}
+
+% Public setup command
+\newcommand{\BrigidSetup}[1]{%
+  \pgfqkeys{/brigid}{#1}%
+}

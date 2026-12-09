@@ -1,0 +1,114 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-theme}[2026/12/09 Brigid color palettes and hyperref styling]
+
+\RequirePackage[dvipsnames,svgnames,table]{xcolor}
+\RequirePackage{etoolbox}
+\RequirePackage{hyperref}
+\RequirePackage{bookmark}
+
+% Default semantic palette: classic academic ink (matching base Report_Template & CV)
+\definecolor{brigidAccent}{HTML}{1A1A1A}
+\definecolor{brigidAccentDark}{HTML}{000000}
+\definecolor{brigidAccentSoft}{HTML}{F7F7F8}
+\definecolor{brigidMuted}{HTML}{4A4E54}
+\definecolor{brigidRule}{HTML}{BFBFBF}
+\definecolor{brigidText}{HTML}{111111}
+\definecolor{brigidBg}{HTML}{FAFAFA}
+\definecolor{brigidLink}{HTML}{2F4F4F}
+\definecolor{brigidPlotA}{HTML}{1A1A1A}
+\definecolor{brigidPlotB}{HTML}{8B1E32}
+\definecolor{brigidPlotC}{HTML}{2E6F40}
+
+% Named palette definitions
+\newcommand{\brigid@setpalette@classic}{%
+  \definecolor{brigidAccent}{HTML}{1A1A1A}%
+  \definecolor{brigidAccentDark}{HTML}{000000}%
+  \definecolor{brigidAccentSoft}{HTML}{F7F7F8}%
+  \definecolor{brigidMuted}{HTML}{4A4E54}%
+  \definecolor{brigidRule}{HTML}{BFBFBF}%
+  \definecolor{brigidBg}{HTML}{FAFAFA}%
+  \definecolor{brigidLink}{HTML}{000000}%
+}
+
+\newcommand{\brigid@setpalette@ink}{%
+  \brigid@setpalette@classic%
+}
+
+\newcommand{\brigid@setpalette@navy}{%
+  \definecolor{brigidAccent}{HTML}{1B365D}%
+  \definecolor{brigidAccentDark}{HTML}{102340}%
+  \definecolor{brigidAccentSoft}{HTML}{EEF3F8}%
+  \definecolor{brigidMuted}{HTML}{4A5568}%
+  \definecolor{brigidRule}{HTML}{CBD5E1}%
+  \definecolor{brigidBg}{HTML}{F8FAFC}%
+  \definecolor{brigidLink}{HTML}{1B365D}%
+}
+
+\newcommand{\brigid@setpalette@crimson}{%
+  \definecolor{brigidAccent}{HTML}{DC143C}%
+  \definecolor{brigidAccentDark}{HTML}{9B1C31}%
+  \definecolor{brigidAccentSoft}{HTML}{FDF2F4}%
+  \definecolor{brigidMuted}{HTML}{4A4E5A}%
+  \definecolor{brigidRule}{HTML}{E5C5CB}%
+  \definecolor{brigidBg}{HTML}{FBFBFB}%
+  \definecolor{brigidLink}{HTML}{9B1C31}%
+}
+
+\newcommand{\brigid@setpalette@forest}{%
+  \definecolor{brigidAccent}{HTML}{1B4332}%
+  \definecolor{brigidAccentDark}{HTML}{0F291E}%
+  \definecolor{brigidAccentSoft}{HTML}{EDF5F1}%
+  \definecolor{brigidMuted}{HTML}{495850}%
+  \definecolor{brigidRule}{HTML}{C2D6CC}%
+  \definecolor{brigidBg}{HTML}{F7FAF8}%
+  \definecolor{brigidLink}{HTML}{1B4332}%
+}
+
+\newcommand{\brigid@setpalette@slate}{%
+  \definecolor{brigidAccent}{HTML}{2F4F4F}%
+  \definecolor{brigidAccentDark}{HTML}{1C3333}%
+  \definecolor{brigidAccentSoft}{HTML}{EFF4F4}%
+  \definecolor{brigidMuted}{HTML}{52606D}%
+  \definecolor{brigidRule}{HTML}{CBD2D9}%
+  \definecolor{brigidBg}{HTML}{FAFAFA}%
+  \definecolor{brigidLink}{HTML}{2F4F4F}%
+}
+
+\newcommand{\brigid@setpalette@monochrome}{%
+  \brigid@setpalette@classic%
+}
+
+\newcommand{\brigid@applytheme}{%
+  \ifcsdef{brigid@setpalette@\brigid@val{theme}}{%
+    \csuse{brigid@setpalette@\brigid@val{theme}}%
+  }{%
+    \PackageWarning{brigid-theme}{Unknown theme '\brigid@val{theme}', falling back to classic}%
+    \brigid@setpalette@classic%
+  }%
+  \hypersetup{
+    colorlinks=true,
+    linkcolor=brigidLink,
+    citecolor=brigidLink,
+    urlcolor=brigidLink,
+    filecolor=brigidLink
+  }%
+}
+
+% Apply theme & PDF metadata right before \begin{document}
+\AtEndPreamble{%
+  \brigid@applytheme
+  \brigid@ifnotempty{pdf title}{%
+    \hypersetup{pdftitle={\brigid@val{pdf title}}}%
+  }{%
+    \hypersetup{pdftitle={\brigid@val{title}}}%
+  }%
+  \brigid@ifnotempty{pdf author}{%
+    \hypersetup{pdfauthor={\brigid@val{pdf author}}}%
+  }{%
+    \hypersetup{pdfauthor={\brigid@val{author}}}%
+  }%
+  \hypersetup{pdfcreator={Brigid LaTeX Suite}}%
+  \title{\brigid@val{title}}%
+  \author{\brigid@val{author}}%
+  \date{\brigid@val{date}}%
+}

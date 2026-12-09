@@ -1,0 +1,76 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-math}[2026/12/09 Brigid math, physics macros, and theorems]
+
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{mathtools}
+\RequirePackage{bm}
+\RequirePackage{amsthm}
+\RequirePackage[nameinlink,noabbrev]{cleveref}
+
+% ---------------- Clean Physics & Math Helpers (conflict-free) ----------------
+\providecommand{\dd}{\mathop{}\!\mathrm{d}}
+\providecommand{\dv}[3][]{\ifstrempty{#1}{\frac{\dd #2}{\dd #3}}{\frac{\dd^{#1} #2}{\dd #3^{#1}}}}
+\providecommand{\pdv}[3][]{\ifstrempty{#1}{\frac{\partial #2}{\partial #3}}{\frac{\partial^{#1} #2}{\partial #3^{#1}}}}
+\providecommand{\fdv}[2]{\frac{\delta #1}{\delta #2}}
+
+% Delimiters & Dirac notation
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiter{\expval}{\langle}{\rangle}
+\DeclarePairedDelimiter{\bra}{\langle}{\rvert}
+\DeclarePairedDelimiter{\ket}{\lvert}{\rangle}
+\DeclarePairedDelimiterX{\braket}[2]{\langle}{\rangle}{#1 \delimsize\vert #2}
+\DeclarePairedDelimiterX{\ketbra}[2]{\lvert}{\rvert}{#1 \delimsize\rangle\delimsize\langle #2}
+\DeclarePairedDelimiterX{\mel}[3]{\langle}{\rangle}{#1 \delimsize\vert #2 \delimsize\vert #3}
+\DeclarePairedDelimiterX{\comm}[2]{[}{]}{#1, #2}
+\DeclarePairedDelimiterX{\acomm}[2]{\{}{\}}{#1, #2}
+
+% Vectors, matrices, operators
+\providecommand{\vect}[1]{\bm{#1}}
+\providecommand{\uvect}[1]{\hat{\bm{#1}}}
+\providecommand{\mat}[1]{\mathbf{#1}}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\Real}{Re}
+\DeclareMathOperator{\Imag}{Im}
+
+% Common HEP / Physics unit shortcuts
+\providecommand{\MeV}{\,\mathrm{MeV}}
+\providecommand{\GeV}{\,\mathrm{GeV}}
+\providecommand{\TeV}{\,\mathrm{TeV}}
+\providecommand{\fb}{\,\mathrm{fb}}
+\providecommand{\fbinv}{\,\mathrm{fb}^{-1}}
+
+% ---------------- Theorem Environments ----------------
+\newtheoremstyle{brigidplain}%
+  {6pt}{6pt}{\itshape}{0pt}{\bfseries\color{brigidAccentDark}}{.}{0.5em}{}
+\newtheoremstyle{brigiddef}%
+  {6pt}{6pt}{\normalfont}{0pt}{\bfseries\color{brigidAccentDark}}{.}{0.5em}{}
+\newtheoremstyle{brigidremark}%
+  {4pt}{4pt}{\normalfont}{0pt}{\itshape\color{brigidMuted}}{.}{0.5em}{}
+
+\@ifundefined{chapter}{%
+  \theoremstyle{brigidplain}
+  \newtheorem{theorem}{Theorem}[section]
+  \newtheorem{lemma}[theorem]{Lemma}
+  \newtheorem{proposition}[theorem]{Proposition}
+  \newtheorem{corollary}[theorem]{Corollary}
+  \theoremstyle{brigiddef}
+  \newtheorem{definition}[theorem]{Definition}
+  \newtheorem{example}[theorem]{Example}
+  \theoremstyle{brigidremark}
+  \newtheorem*{remark}{Remark}
+}{%
+  \theoremstyle{brigidplain}
+  \newtheorem{theorem}{Theorem}[chapter]
+  \newtheorem{lemma}[theorem]{Lemma}
+  \newtheorem{proposition}[theorem]{Proposition}
+  \newtheorem{corollary}[theorem]{Corollary}
+  \theoremstyle{brigiddef}
+  \newtheorem{definition}[theorem]{Definition}
+  \newtheorem{example}[theorem]{Example}
+  \theoremstyle{brigidremark}
+  \newtheorem*{remark}{Remark}
+}

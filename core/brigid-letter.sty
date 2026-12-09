@@ -1,0 +1,121 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-letter}[2026/12/09 Brigid formal and modern letter layout]
+
+\RequirePackage{etoolbox}
+
+% ---------------- Letter Opening (Letterhead + Meta + Recipient + Subject) ----------------
+\newcommand{\BrigidLetterOpening}{%
+  \thispagestyle{plain}%
+  \brigid@ifmatch{letter style}{minimal}{%
+    % Minimal personal letter: clean top-right sender & date
+    \begin{flushright}
+      \textbf{\color{brigidAccentDark}\brigid@val{sender name}}\\%
+      \brigid@ifnotempty{sender title}{\small\color{brigidMuted}\brigid@val{sender title}\\}{}%
+      \brigid@ifnotempty{sender org}{\small\color{brigidMuted}\brigid@val{sender org}\\}{}%
+      \brigid@ifnotempty{sender address}{\small\color{brigidMuted}\brigid@val{sender address}\\}{}%
+      \brigid@ifnotempty{sender email}{\small\href{mailto:\brigid@val{sender email}}{\brigid@val{sender email}}\\}{}%
+      \brigid@ifnotempty{sender phone}{\small\color{brigidMuted}\brigid@val{sender phone}\\}{}%
+      \vspace{0.4em}%
+      \small\color{brigidText}\brigid@val{date}%
+    \end{flushright}
+    \vspace{0.8em}
+  }{%
+    % Formal & Modern letterhead
+    \noindent
+    \begin{minipage}[c]{0.68\linewidth}
+      {\Large\bfseries\color{brigidAccentDark}\brigid@val{sender name}\par}%
+      \brigid@ifnotempty{sender title}{%
+        \vspace{0.15em}%
+        {\small\color{brigidAccent}\bfseries\brigid@val{sender title}\par}%
+      }{}%
+      \brigid@ifnotempty{sender org}{%
+        {\small\color{brigidText}\brigid@val{sender org}\par}%
+      }{}%
+      \brigid@ifnotempty{sender address}{%
+        {\footnotesize\color{brigidMuted}\brigid@val{sender address}\par}%
+      }{}%
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{0.30\linewidth}
+      \raggedleft
+      \brigid@ifnotempty{logo}{\BrigidLogo[0.55]\\[0.3em]}{}%
+      \brigid@ifnotempty{sender email}{\footnotesize\href{mailto:\brigid@val{sender email}}{\brigid@val{sender email}}\par}{}%
+      \brigid@ifnotempty{sender phone}{\footnotesize\color{brigidMuted}\brigid@val{sender phone}\par}{}%
+      \brigid@ifnotempty{sender url}{\footnotesize\href{\brigid@val{sender url}}{\brigid@val{sender url}}\par}{}%
+    \end{minipage}
+
+    \vspace{0.5em}
+    \brigid@ifmatch{letter style}{modern}{%
+      {\color{brigidAccent}\hrule height 1.6pt}%
+    }{%
+      {\color{brigidAccent}\hrule height 1pt}%
+      \vspace{1.5pt}%
+      {\color{brigidRule}\hrule height 0.4pt}%
+    }%
+    \vspace{1.1em}
+
+    % Date & Reference row
+    \noindent
+    \begin{tabularx}{\linewidth}{@{}X r@{}}
+      \brigid@ifnotempty{reference}{\small\textbf{\color{brigidMuted}Ref:} \brigid@val{reference}}{} &
+      \small\textbf{\color{brigidAccentDark}\brigid@val{date}}
+    \end{tabularx}
+    \vspace{0.9em}
+  }%
+
+  % Recipient block
+  \noindent
+  \brigid@ifnotempty{recipient name}{\textbf{\brigid@val{recipient name}}\par}{}%
+  \brigid@ifnotempty{recipient title}{{\small\color{brigidMuted}\brigid@val{recipient title}\par}}{}%
+  \brigid@ifnotempty{recipient org}{{\small\brigid@val{recipient org}\par}}{}%
+  \brigid@ifnotempty{recipient address}{{\small\color{brigidMuted}\brigid@val{recipient address}\par}}{}%
+  \vspace{1.0em}
+
+  % Subject line
+  \brigid@ifnotempty{subject}{%
+    \noindent
+    \brigid@ifmatch{letter style}{modern}{%
+      \colorbox{brigidAccentSoft}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+        \textbf{\color{brigidAccentDark}Subject:} \brigid@val{subject}%
+      }}%
+    }{%
+      \textbf{\color{brigidAccentDark}Subject: \brigid@val{subject}}%
+    }%
+    \par\vspace{1.0em}
+  }{}%
+
+  % Salutation
+  \noindent\brigid@val{salutation}\par\vspace{0.5em}
+}
+
+% ---------------- Letter Closing & Signature ----------------
+\newcommand{\BrigidLetterClosing}{%
+  \par\vspace{1.2em}
+  \noindent\brigid@val{closing}\par
+  \brigid@ifnotempty{signature image}{%
+    \vspace{0.6em}%
+    \noindent\includegraphics[height=1.2cm]{\brigid@val{signature image}}\par
+    \vspace{0.3em}%
+  }{%
+    \vspace{2.2em}%
+  }%
+  \noindent
+  \brigid@ifnotempty{signature name}{%
+    \textbf{\color{brigidAccentDark}\brigid@val{signature name}}\par
+  }{%
+    \textbf{\color{brigidAccentDark}\brigid@val{sender name}}\par
+  }%
+  \brigid@ifnotempty{signature title}{%
+    {\small\color{brigidMuted}\brigid@val{signature title}\par}%
+  }{%
+    \brigid@ifnotempty{sender title}{{\small\color{brigidMuted}\brigid@val{sender title}\par}}{}%
+  }%
+  \brigid@ifnotempty{enclosures}{%
+    \vspace{1.1em}
+    \noindent{\small\textbf{\color{brigidMuted}Enclosures:} \brigid@val{enclosures}\par}%
+  }{}%
+  \brigid@ifnotempty{cc}{%
+    \vspace{0.3em}
+    \noindent{\small\textbf{\color{brigidMuted}Cc:} \brigid@val{cc}\par}%
+  }{}%
+}

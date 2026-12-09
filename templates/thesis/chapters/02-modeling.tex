@@ -1,0 +1,52 @@
+\chapter{Mathematical Modeling}
+\label{chap:modeling}
+
+\lipsum[5]
+
+\begin{equation}
+  \mathcal{L} = \frac{i}{2}\left(E^*\pdv{E}{z} - E\pdv{E^*}{z}\right) + \frac{1}{2k}\abs{\nabla_\perp E}^2 - \frac{k n_2}{2}\abs{E}^4.
+  \label{eq:lagrangian}
+\end{equation}
+
+\section{Numerical Discretization}
+
+\lipsum[6][1-4] See \cref{fig:profiles} and \cref{tab:thesis-params}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.78\linewidth, height=5.4cm,
+      xlabel={Normalized coordinate $\xi$},
+      ylabel={Normalized amplitude $A(\xi)$},
+      domain=-2.5:2.5, samples=120,
+      grid=major, grid style={dashed,gray!30},
+      legend pos=north east,
+      legend style={draw=none,fill=white,fill opacity=0.85}
+    ]
+      \addplot[thick,brigidPlotA] {exp(-2*x^2)};
+      \addlegendentry{Case I ($\alpha = 1.0$)}
+      \addplot[thick,brigidPlotC,dashed] {(1 + 0.5*2*x^2)^(-2)};
+      \addlegendentry{Case II ($\alpha = 1.5$)}
+      \addplot[thick,brigidPlotB,dotted] {max(0, 1 - 0.5*2*x^2)^2};
+      \addlegendentry{Case III ($\alpha = 0.5$)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Normalized family of transverse profiles across parameter $\alpha$.}
+  \label{fig:profiles}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of simulation parameters used across chapters.}
+  \label{tab:thesis-params}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    \textbf{Quantity} & \textbf{Symbol} & \textbf{Range} \\
+    \midrule
+    Shape parameter & $\alpha$ & $0.5 \text{--} 1.5$ \\
+    Step size       & $\Delta z$ & $10^{-3}\,\mathrm{mm}$ \\
+    Domain width    & $L_\perp$ & $200\,\mu\mathrm{m}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}

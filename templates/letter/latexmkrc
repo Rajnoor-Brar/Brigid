@@ -1,0 +1,5 @@
+$ENV{'TEXINPUTS'} = '../../core//:../../assets//:../../assets/logos//:' . ($ENV{'TEXINPUTS'} // '');
+$pdf_mode = 1;
+$bibtex_use = 2;
+$pdflatex = 'pdflatex -interaction=nonstopmode -shell-escape %O %S';
+$lualatex = 'lualatex -interaction=nonstopmode -shell-escape %O %S';

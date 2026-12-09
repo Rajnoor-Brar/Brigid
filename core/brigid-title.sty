@@ -1,0 +1,228 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-title}[2026/12/09 Brigid modular title pages and headers]
+
+\RequirePackage{graphicx}
+\RequirePackage{svg}
+\svgsetup{inkscapelatex=false}
+\graphicspath{{./}{./assets/}{./assets/logos/}{../../assets/}{../../assets/logos/}}
+\RequirePackage{etoolbox}
+\RequirePackage{xstring}
+
+% Render configured logo if non-empty (supports .svg via Inkscape and .png/.jpg/.pdf/.eps natively)
+\newcommand{\BrigidLogo}[1][]{%
+  \brigid@ifnotempty{logo}{%
+    \def\brigid@w{\brigid@val{logo width}}%
+    \ifstrempty{#1}{}{\def\brigid@w{#1}}%
+    \IfEndWith{\brigid@val{logo}}{.svg}{%
+      \includesvg[width=\brigid@w\linewidth]{\brigid@val{logo}}%
+    }{%
+      \includegraphics[width=\brigid@w\linewidth]{\brigid@val{logo}}%
+    }%
+  }{}%
+}
+
+% Render author block cleanly: supports single author, \\-separated lines,
+% OR tabular "ID & Name \\ ..." rows (matching base Report.pdf group lists).
+\newcommand{\brigid@renderauthor}{%
+  \IfSubStr{\brigid@val{author}}{&}{%
+    \begin{tabular}{@{}r@{\quad}>{\bfseries}l@{}}
+      \brigid@val{author}
+    \end{tabular}%
+  }{%
+    {\large\bfseries\color{brigidText}\brigid@val{author}\par}%
+    \brigid@ifnotempty{author id}{%
+      \vspace{0.15em}%
+      {\normalsize\color{brigidMuted}\brigid@val{author id}\par}%
+    }{}%
+  }%
+}
+
+% ---------------- Style 1: Academic Cover Page (matches base Report_Template_1) ----------------
+\newcommand{\brigid@title@academic}{%
+  \begin{titlepage}
+    \thispagestyle{empty}%
+    \singlespacing
+    \centering
+    \vspace*{0.2cm}
+
+    \brigid@ifnotempty{type}{%
+      {\Large\bfseries\color{brigidAccentDark}\brigid@val{type}\par}%
+      \vspace{0.35cm}
+    }{}%
+
+    {\huge\bfseries\color{brigidAccentDark}\brigid@val{title}\par}%
+    \brigid@ifnotempty{subtitle}{%
+      \vspace{0.45cm}%
+      {\large\itshape\color{brigidMuted}\brigid@val{subtitle}\par}%
+    }{}%
+
+    \vspace{1.0cm}
+    \brigid@ifnotempty{logo}{%
+      \BrigidLogo\par
+      \vspace{1.0cm}
+    }{\vspace{0.6cm}}%
+
+    {\large\color{brigidMuted}Submitted by\par}%
+    \vspace{0.25cm}%
+    \brigid@renderauthor
+
+    \vfill
+
+    \brigid@ifnotempty{faculty name}{%
+      {\large\color{brigidMuted}\brigid@val{faculty role}\par}%
+      \vspace{0.15cm}%
+      {\Large\bfseries\color{brigidAccentDark}\brigid@val{faculty name}\par}%
+      \brigid@ifnotempty{faculty designation}{{\normalsize\color{brigidMuted}\brigid@val{faculty designation}\par}}{}%
+      \brigid@ifnotempty{faculty department}{{\normalsize\color{brigidMuted}\brigid@val{faculty department}\par}}{}%
+      \brigid@ifnotempty{university}{{\normalsize\color{brigidText}\brigid@val{university}\par}}{}%
+      \vspace{0.55cm}
+    }{%
+      \brigid@ifnotempty{department}{{\normalsize\color{brigidMuted}\brigid@val{department}\par}}{}%
+      \brigid@ifnotempty{university}{{\normalsize\bfseries\color{brigidText}\brigid@val{university}\par}}{}%
+      \vspace{0.55cm}
+    }%
+
+    \ifbool{brigid@b@show fulfilment}{%
+      {\normalsize\color{brigidText}In \brigid@val{fulfilment type} fulfilment of the requirements for the \brigid@val{fulfilment of}\par}%
+      \vspace{0.2cm}%
+      {\large\bfseries\color{brigidAccentDark}\brigid@val{fulfilment title}\par}%
+      \vspace{0.45cm}
+    }{}%
+
+    {\normalsize\color{brigidMuted}\brigid@val{date}%
+      \brigid@ifnotempty{academic year}{\quad$\cdot$\quad \brigid@val{academic year}}{}%
+      \par}%
+    \vspace*{0.1cm}
+  \end{titlepage}
+}
+
+% ---------------- Style 2: Modern Left-Accent Cover Page ----------------
+\newcommand{\brigid@title@modern}{%
+  \begin{titlepage}
+    \thispagestyle{empty}%
+    \noindent
+    \begin{minipage}[t]{0.02\linewidth}
+      \textcolor{brigidAccent}{\rule{4pt}{0.88\textheight}}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[t]{0.93\linewidth}
+      \vspace*{0.4cm}
+      \begin{flushleft}
+        \brigid@ifnotempty{logo}{%
+          \BrigidLogo[0.22]\par
+          \vspace{1.2cm}
+        }{}%
+        \brigid@ifnotempty{type}{%
+          {\sffamily\small\bfseries\color{brigidAccent}\MakeUppercase{\brigid@val{type}}}\par
+          \vspace{0.4cm}
+        }{}%
+        {\Huge\bfseries\color{brigidAccentDark}\brigid@val{title}\par}%
+        \brigid@ifnotempty{subtitle}{%
+          \vspace{0.5cm}%
+          {\Large\color{brigidMuted}\brigid@val{subtitle}\par}%
+        }{}%
+        \vspace{1.0cm}
+        {\color{brigidRule}\rule{\linewidth}{0.8pt}}\par
+        \vspace{1.0cm}
+
+        \begin{tabular}{@{}p{0.24\linewidth}p{0.72\linewidth}@{}}
+          \textbf{\sffamily\small\color{brigidMuted}AUTHOR} &
+          \textbf{\brigid@val{author}}%
+          \brigid@ifnotempty{author id}{ (\brigid@val{author id})}{}\\[0.5em]
+          \brigid@ifnotempty{faculty name}{%
+            \textbf{\sffamily\small\color{brigidMuted}\MakeUppercase{\brigid@val{faculty role}}} &
+            \textbf{\brigid@val{faculty name}}%
+            \brigid@ifnotempty{faculty designation}{, \brigid@val{faculty designation}}{}%
+            \brigid@ifnotempty{faculty department}{\\&\brigid@val{faculty department}}{}\\[0.5em]%
+          }{}%
+          \brigid@ifnotempty{university}{%
+            \textbf{\sffamily\small\color{brigidMuted}INSTITUTION} & \brigid@val{university}\\[0.5em]%
+          }{}%
+          \brigid@ifnotempty{fulfilment title}{%
+            \ifbool{brigid@b@show fulfilment}{%
+              \textbf{\sffamily\small\color{brigidMuted}\MakeUppercase{\brigid@val{fulfilment of}}} & \brigid@val{fulfilment title}\\[0.5em]%
+            }{}%
+          }{}%
+          \textbf{\sffamily\small\color{brigidMuted}DATE} & \brigid@val{date}%
+        \end{tabular}
+      \end{flushleft}
+    \end{minipage}
+  \end{titlepage}
+}
+
+% ---------------- Style 3: Compact In-Page Header (Assignments) ----------------
+\newcommand{\brigid@title@compact}{%
+  \thispagestyle{plain}%
+  \noindent
+  \begin{minipage}[c]{0.75\linewidth}
+    \brigid@ifnotempty{type}{%
+      {\sffamily\footnotesize\bfseries\color{brigidAccent}\MakeUppercase{\brigid@val{type}}}%
+      \brigid@ifnotempty{fulfilment title}{\quad\textcolor{brigidRule}{|}\quad{\sffamily\footnotesize\color{brigidMuted}\brigid@val{fulfilment title}}}{}%
+      \par\vspace{0.35em}%
+    }{}%
+    {\LARGE\bfseries\color{brigidAccentDark}\brigid@val{title}\par}%
+    \brigid@ifnotempty{subtitle}{%
+      \vspace{0.25em}%
+      {\normalsize\itshape\color{brigidMuted}\brigid@val{subtitle}\par}%
+    }{}%
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[c]{0.20\linewidth}
+    \raggedleft
+    \brigid@ifnotempty{logo}{\BrigidLogo[0.85]}{}%
+  \end{minipage}
+
+  \vspace{0.6em}
+  {\color{brigidAccent}\hrule height 1.2pt}
+  \vspace{0.45em}
+
+  \noindent
+  {\small
+  \begin{tabularx}{\linewidth}{@{}l X r@{}}
+    \textbf{\color{brigidAccentDark}\brigid@val{author}}%
+    \brigid@ifnotempty{author id}{ \textcolor{brigidMuted}{(\brigid@val{author id})}}{} &
+    \brigid@ifnotempty{faculty name}{\textcolor{brigidMuted}{\brigid@val{faculty role}:} \textbf{\brigid@val{faculty name}}}{} &
+    \textcolor{brigidMuted}{\brigid@val{date}}
+  \end{tabularx}}
+  \vspace{0.3em}
+  {\color{brigidRule}\hrule height 0.5pt}
+  \vspace{1.0em}
+}
+
+% ---------------- Style 4: Banner Header (Articles / Book Chapters) ----------------
+\newcommand{\brigid@title@banner}{%
+  \thispagestyle{plain}%
+  \begin{center}
+    \brigid@ifnotempty{type}{%
+      {\sffamily\footnotesize\bfseries\color{brigidAccent}\MakeUppercase{\brigid@val{type}}}\par\vspace{0.3em}%
+    }{}%
+    {\LARGE\bfseries\color{brigidAccentDark}\brigid@val{title}\par}%
+    \brigid@ifnotempty{subtitle}{%
+      \vspace{0.35em}%
+      {\large\color{brigidMuted}\brigid@val{subtitle}\par}%
+    }{}%
+    \vspace{0.7em}%
+    {\normalsize\bfseries\color{brigidText}\brigid@val{author}\par}%
+    \brigid@ifnotempty{author email}{%
+      {\small\color{brigidAccent}\href{mailto:\brigid@val{author email}}{\texttt{\brigid@val{author email}}}\par}%
+    }{}%
+    \brigid@ifnotempty{department}{{\small\color{brigidMuted}\brigid@val{department}\par}}{}%
+    \brigid@ifnotempty{university}{{\small\color{brigidMuted}\brigid@val{university}\par}}{}%
+    \brigid@ifnotempty{date}{{\small\color{brigidMuted}\brigid@val{date}\par}}{}%
+  \end{center}
+  \vspace{0.4em}
+  {\color{brigidRule}\hrule height 0.6pt}
+  \vspace{0.8em}
+}
+
+% Public command to emit the configured title
+\newcommand{\BrigidTitle}{%
+  \begingroup
+  \renewcommand{\and}{\quad\textcolor{brigidRule}{$\cdot$}\quad}%
+  \ifcsdef{brigid@title@\brigid@val{title style}}{%
+    \csuse{brigid@title@\brigid@val{title style}}%
+  }{%
+    \brigid@title@academic%
+  }%
+  \endgroup
+}

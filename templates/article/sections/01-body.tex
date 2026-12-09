@@ -1,0 +1,96 @@
+\section{Introduction}
+\label{sec:intro}
+
+\lipsum[2]~\cite{sample2024}
+
+\subsection{Definitions and Theoretical Results}
+
+\begin{definition}[Sample Operator]
+  Let $\mathcal{T} : \mathcal{H} \to \mathcal{H}$ be a bounded linear operator satisfying $\norm{\mathcal{T} u} \leq C \norm{u}$ for all $u \in \mathcal{H}$.
+\end{definition}
+
+\begin{theorem}
+  \lipsum[3][1-2]
+\end{theorem}
+
+\begin{proof}
+  \lipsum[3][3-4]
+\end{proof}
+
+\section{Algorithm, Tables, and Figures}
+\label{sec:algo}
+
+\lipsum[4][1-4] \Cref{lst:algo} outlines the procedure, and \cref{tab:complexity} summarizes scaling behavior.
+
+\begin{itemize}
+  \item \lipsum[5][1]
+  \item \lipsum[5][2]
+\end{itemize}
+
+\begin{lstlisting}[language=Matlab,caption={Sample vectorized computation.},label={lst:algo}]
+for k = 1:numel(x)
+    y(k) = norm(A(:,k)) / sqrt(numel(x));
+end
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Asymptotic comparison of candidate schemes.}
+  \label{tab:complexity}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Method} & \textbf{Regime} & \textbf{Complexity} \\
+    \midrule
+    Method A & Small dense problems & $\mathcal{O}(n^3)$ \\
+    Method B & Sparse iterative     & $\mathcal{O}(n \log n)$ \\
+    Method C & Local stencil        & $\mathcal{O}(n)$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Full-Width and Half-Width Figures}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=\linewidth, height=4.8cm,
+      xlabel={Problem size $n$}, ylabel={Runtime [ms]},
+      grid=major, grid style={dashed,gray!30}
+    ]
+      \addplot[thick,brigidAccent,domain=1:10,samples=40] {0.5*x^2};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Full-width runtime scaling curve.}
+  \label{fig:art-full}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[width=\linewidth, height=4.0cm, xlabel={$x$}, ylabel={$f(x)$}, grid=major, grid style={dashed,gray!30}]
+        \addplot[thick,brigidAccent,domain=0:3,samples=40] {x^2};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Half-width panel A.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[width=\linewidth, height=4.0cm, xlabel={$x$}, ylabel={$g(x)$}, grid=major, grid style={dashed,gray!30}]
+        \addplot[thick,brigidPlotB,domain=0:3,samples=40] {sqrt(x)};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Half-width panel B.}
+  \end{subfigure}
+  \caption{Side-by-side half-width subfigures in the article template.}
+  \label{fig:art-half}
+\end{figure}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\lipsum[6]

@@ -54,9 +54,40 @@ MODULES = ["code", "plots", "units", "algorithms", "draft"]
 
 BUILD_ARTIFACTS = {
     ".aux", ".bbl", ".blg", ".fdb_latexmk", ".fls", ".lof", ".log",
-    ".lot", ".nav", ".out", ".pdf", ".run.xml", ".snm", ".synctex.gz",
+    ".lot", ".nav", ".out", ".run.xml", ".snm", ".synctex.gz",
     ".toc", ".vrb", ".xdv", ".bcf",
 }
+
+PROJECT_STATE_DIRS = {".git", ".oleafly", "__pycache__", "_preview"}
+
+
+def generated_pdfs(project_dir: Path) -> set[Path]:
+    """Identify build PDFs while retaining PDFs recorded as source inputs."""
+    project_dir = project_dir.resolve()
+    outputs = set()
+    inputs = set()
+    # main.tex is the entry point supported by the CLI and bundled templates.
+    if (project_dir / "main.tex").is_file():
+        outputs.add(project_dir / "main.pdf")
+    for recorder in project_dir.rglob("*.fls"):
+        if any(part in PROJECT_STATE_DIRS for part in recorder.relative_to(project_dir).parts):
+            continue
+        if recorder.is_symlink():
+            continue
+        build_dir = project_dir
+        for line in recorder.read_text(encoding="utf-8", errors="replace").splitlines():
+            kind, _, value = line.partition(" ")
+            if kind == "PWD":
+                build_dir = Path(value)
+            elif kind in {"INPUT", "OUTPUT"} and value.endswith(".pdf"):
+                path = (build_dir / value).resolve()
+                if path.is_relative_to(project_dir):
+                    (inputs if kind == "INPUT" else outputs).add(path)
+    return outputs - inputs
+
+
+def is_build_artifact(path: Path, pdf_outputs: set[Path]) -> bool:
+    return path.name.endswith(tuple(BUILD_ARTIFACTS)) or path.resolve() in pdf_outputs
 
 
 def amalgamate_class(cls_name: str) -> str:
@@ -260,6 +291,7 @@ def cmd_new(args: argparse.Namespace) -> int:
         return 1
 
     src = TEMPLATES_DIR / tpl
+    pdf_outputs = generated_pdfs(src)
     shutil.copytree(src, dest)
 
     # Clean any build artifacts or .oleafly state copied from template
@@ -267,7 +299,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     if oleafly_dir.exists():
         shutil.rmtree(oleafly_dir)
     for item in dest.rglob("*"):
-        if item.is_file() and item.suffix in BUILD_ARTIFACTS:
+        if item.is_file() and is_build_artifact(src / item.relative_to(dest), pdf_outputs):
             item.unlink()
 
     cls_name = TEMPLATES[tpl]["cls"]
@@ -363,16 +395,28 @@ def cmd_zip(args: argparse.Namespace) -> int:
 
 
 def _zip_directory(src_dir: Path, out_zip: Path) -> None:
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for path in sorted(src_dir.rglob("*")):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(src_dir)
-            if any(part in {".git", ".oleafly", "__pycache__"} for part in rel.parts):
-                continue
-            if path.suffix in BUILD_ARTIFACTS or path.name == "project.json":
-                continue
-            zf.write(path, arcname=str(rel))
+    src_dir = src_dir.resolve()
+    out_zip = out_zip.resolve()
+    pdf_outputs = generated_pdfs(src_dir)
+    # Snapshot before creating the temporary archive, and exclude even an old
+    # destination archive located inside the source directory.
+    files = []
+    for path in sorted(src_dir.rglob("*")):
+        rel = path.relative_to(src_dir)
+        if any(part in PROJECT_STATE_DIRS for part in rel.parts):
+            continue
+        if path.resolve() == out_zip or not path.is_file():
+            continue
+        if is_build_artifact(path, pdf_outputs) or path.name == "project.json":
+            continue
+        files.append((path, rel))
+    # Replace an existing archive only after its replacement is complete.
+    with tempfile.TemporaryDirectory(dir=out_zip.parent, prefix=".brigid-zip-") as tmp:
+        archive = Path(tmp) / "bundle.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for path, rel in files:
+                zf.write(path, arcname=str(rel))
+        os.replace(archive, out_zip)
 
 
 def cmd_doctor(_: argparse.Namespace) -> int:

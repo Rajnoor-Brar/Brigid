@@ -61,6 +61,12 @@ brigid upgrade ~/Projects/my-report
 brigid zip ~/Projects/my-report report-overleaf.zip
 ```
 
+Project creation and ZIP export preserve PDF figures and attachments. They omit
+the standard `main.pdf` build output and PDFs identified as outputs by LaTeX
+recorder (`.fls`) files, while retaining PDFs also recorded as inputs. Unrecognized
+PDFs are preserved; auxiliary files such as `.synctex.gz` and `.run.xml` are removed.
+The destination ZIP is excluded even when it is inside the project directory.
+
 Run local checks & diagnostics:
 ```bash
 brigid doctor

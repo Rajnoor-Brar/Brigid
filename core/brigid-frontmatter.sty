@@ -7,14 +7,21 @@
 % Load bibliography engine cleanly at end of preamble so params.tex can choose natbib or biblatex
 \AtEndPreamble{%
   \brigid@ifmatch{bib engine}{biblatex}{%
+    \brigid@ifnotempty{bib style}{}{\BrigidSetup{bib style=numeric}}%
     \IfFileExists{biblatex.sty}{%
+      \IfFileExists{\brigid@val{bib style}.bbx}{}{%
+        \PackageError{brigid-frontmatter}{Biblatex style '\brigid@val{bib style}' not found}{Choose an installed biblatex style, such as numeric, or leave bib style empty.}%
+      }%
       \RequirePackage[backend=biber,style=\brigid@val{bib style}]{biblatex}%
       \brigid@ifnotempty{bib file}{\addbibresource{\brigid@val{bib file}}}{}%
     }{%
-      \PackageWarning{brigid-frontmatter}{biblatex.sty not found; falling back to natbib}%
-      \RequirePackage[numbers,sort&compress]{natbib}%
+      \PackageError{brigid-frontmatter}{Requested biblatex.sty not found}{Install biblatex and biber, or select bib engine=natbib.}%
     }%
   }{%
+    \brigid@ifmatch{bib engine}{natbib}{}{%
+      \PackageError{brigid-frontmatter}{Unknown bibliography engine '\brigid@val{bib engine}'}{Choose natbib or biblatex.}%
+    }%
+    \brigid@ifnotempty{bib style}{}{\BrigidSetup{bib style=unsrtnat}}%
     \RequirePackage[numbers,sort&compress]{natbib}%
     \brigid@ifmatch{bib style}{apalike}{%
       \setcitestyle{authoryear,round}%

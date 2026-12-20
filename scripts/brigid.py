@@ -51,6 +51,12 @@ INSTITUTIONS = {
 THEMES = ["classic", "navy", "crimson", "forest", "slate", "darkgray"]
 FONTS = ["lmodern", "pagella", "charter", "termes"]
 MODULES = ["code", "plots", "units", "algorithms", "draft"]
+CLASS_THEMES = {
+    "brigid": ["classic", "navy", "crimson", "forest", "slate"],
+    "brigid-poster": ["classic", "navy", "crimson", "forest", "slate"],
+    "brigid-slides": ["navy", "crimson", "forest", "slate"],
+    "brigid-cv": ["darkgray", "navy", "crimson", "slate"],
+}
 
 BUILD_ARTIFACTS = {
     ".aux", ".bbl", ".blg", ".fdb_latexmk", ".fls", ".lof", ".log",
@@ -148,45 +154,50 @@ def detect_class_in_dir(project_dir: Path) -> str:
 
 
 def update_params_file(params_path: Path, updates: dict[str, str]) -> None:
-    """Update or insert pgfkeys entries inside params.tex."""
+    """Append creation overrides without rewriting the template's TeX values."""
     if not params_path.exists() or not updates:
         return
     text = params_path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    applied: set[str] = set()
+    setup = re.search(r"(?m)^\s*\\(Brigid(?:CV|Poster|Slide)?Setup)\s*\{", text)
+    if not setup:
+        raise ValueError(f"No supported Brigid setup block in {params_path}")
+    entries = ",\n".join(f"  {key:<16} = {{{value}}}" for key, value in updates.items())
+    params_path.write_text(
+        text.rstrip() + "\n\n% CLI creation overrides (edit these values to customize)\n"
+        + "\\" + setup.group(1) + "{\n" + entries + "\n}\n", encoding="utf-8"
+    )
 
-    for idx, line in enumerate(lines):
-        for key, val in updates.items():
-            pattern = re.compile(rf"^(\s*{re.escape(key)}\s*=\s*)\{{[^}}]*\}}(\s*,?.*)$")
-            m = pattern.match(line)
-            if m:
-                lines[idx] = f"{m.group(1)}{{{val}}}{m.group(2)}"
-                applied.add(key)
 
-    remaining = {k: v for k, v in updates.items() if k not in applied}
-    if remaining:
-        # Insert before the closing brace of the first *Setup{...} block
-        for idx in range(len(lines) - 1, -1, -1):
-            if lines[idx].strip() == "}":
-                insert_lines = []
-                # Ensure previous non-comment line ends with comma
-                for prev in range(idx - 1, -1, -1):
-                    s = lines[prev].strip()
-                    if s and not s.startswith("%"):
-                        if not s.endswith(","):
-                            # Insert comma before trailing inline comment if present
-                            code_part, *comment_part = lines[prev].split("%", 1)
-                            trailing = f" %{comment_part[0]}" if comment_part else ""
-                            lines[prev] = code_part.rstrip() + "," + trailing
-                        break
-                for k, v in remaining.items():
-                    insert_lines.append(f"  {k:<16} = {{{v}}},")
-                if insert_lines:
-                    insert_lines[-1] = insert_lines[-1].rstrip(",")
-                lines[idx:idx] = insert_lines
-                break
-
-    params_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+def validate_new_options(args: argparse.Namespace) -> None:
+    cls_name = TEMPLATES[args.template]["cls"]
+    if args.theme and args.theme not in CLASS_THEMES[cls_name]:
+        raise ValueError(f"Theme '{args.theme}' is not supported by {args.template}; choose {', '.join(CLASS_THEMES[cls_name])}.")
+    unsupported = []
+    if cls_name != "brigid":
+        unsupported += [name for name in ("font", "author_id", "bib", "bib_style", "modules") if getattr(args, name, None) is not None]
+    if cls_name == "brigid-cv":
+        unsupported += [name for name in ("title", "institution") if getattr(args, name, None) is not None]
+    if unsupported:
+        flags = ", ".join("--" + name.replace("_", "-") for name in unsupported)
+        hint = " Use --author to set a CV name." if cls_name == "brigid-cv" else ""
+        raise ValueError(f"{args.template} does not support {flags}.{hint}")
+    if args.modules is not None:
+        modules = [part.strip() for part in args.modules.split(",") if part.strip()]
+        unknown = sorted(set(modules) - set(MODULES))
+        if unknown:
+            raise ValueError(f"Unknown modules: {', '.join(unknown)}. Choose {', '.join(MODULES)}.")
+        args.modules = ",".join(dict.fromkeys(modules))
+    style = getattr(args, "bib_style", None)
+    if style and not re.fullmatch(r"[A-Za-z0-9_-]+", style):
+        raise ValueError("Bibliography style must be a style name without a file extension or path.")
+    if style and shutil.which("kpsewhich"):
+        engine = args.bib or "natbib"
+        expected, other = ("bbx", "bst") if engine == "biblatex" else ("bst", "bbx")
+        found = subprocess.run(["kpsewhich", f"{style}.{expected}"], capture_output=True, text=True)
+        if not found.stdout.strip():
+            incompatible = subprocess.run(["kpsewhich", f"{style}.{other}"], capture_output=True, text=True)
+            if incompatible.stdout.strip():
+                raise ValueError(f"Style '{style}' is installed for the other bibliography engine, not {engine}. Choose a {expected} style or omit --bib-style.")
 
 
 def write_latexmkrc(dest: Path, cls_name: str, linked: bool) -> None:
@@ -297,29 +308,31 @@ def cmd_list(_: argparse.Namespace) -> int:
 
 
 def cmd_install(args: argparse.Namespace) -> int:
+    if not shutil.which("kpsewhich"):
+        raise ValueError("kpsewhich is missing. Install a TeX distribution before running brigid install.")
     res = subprocess.run(["kpsewhich", "-var-value", "TEXMFHOME"], capture_output=True, text=True)
-    texmf_home = Path(res.stdout.strip() or os.path.expanduser("~/texmf"))
+    if res.returncode or not res.stdout.strip():
+        raise ValueError("Could not determine TEXMFHOME with kpsewhich; check your TeX installation.")
+    texmf_home = Path(res.stdout.strip()).expanduser()
+    if not texmf_home.is_absolute():
+        raise ValueError(f"TEXMFHOME must be an absolute path: {texmf_home}")
     target = texmf_home / "tex" / "latex" / "brigid"
-    target.mkdir(parents=True, exist_ok=True)
-
-    for sub, src in [("core", CORE_DIR), ("assets", ASSETS_DIR)]:
-        link = target / sub
-        if link.is_symlink() or link.exists():
-            if link.is_symlink():
-                link.unlink()
-            else:
-                shutil.rmtree(link)
-        link.symlink_to(src)
-    print(f"Linked core & assets into {target}")
-
+    if target.is_symlink():
+        raise ValueError(f"Refusing to install through an unmanaged symlink: {target}")
+    links = [(target / "core", CORE_DIR), (target / "assets", ASSETS_DIR)]
     if args.cli:
-        bin_dir = Path.home() / ".local" / "bin"
-        bin_dir.mkdir(parents=True, exist_ok=True)
-        cli_link = bin_dir / "brigid"
-        if cli_link.is_symlink() or cli_link.exists():
-            cli_link.unlink()
-        cli_link.symlink_to(ROOT_DIR / "scripts" / "brigid")
-        print(f"Linked CLI into {cli_link}")
+        links.append((Path.home() / ".local" / "bin" / "brigid", ROOT_DIR / "scripts" / "brigid"))
+    # Check every target first, so a CLI collision cannot leave a partial install.
+    for link, src in links:
+        if link.is_symlink() and link.resolve() == src.resolve():
+            continue
+        if link.exists() or link.is_symlink():
+            raise ValueError(f"Refusing to replace unmanaged installation target: {link}. Move it aside explicitly before installing.")
+    for link, src in links:
+        if not link.is_symlink():
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(src)
+        print(f"Linked {link} -> {src}")
     return 0
 
 
@@ -329,11 +342,32 @@ def cmd_new(args: argparse.Namespace) -> int:
         print(f"Error: Unknown template '{tpl}'. Run 'brigid list' to see options.", file=sys.stderr)
         return 1
 
-    dest = Path(args.destination).resolve()
-    if dest.exists():
+    validate_new_options(args)
+
+    requested = Path(args.destination).expanduser()
+    if requested.is_symlink():
+        raise ValueError(f"Destination is an existing symlink: {requested}")
+    dest = requested.resolve()
+    if dest.exists() or dest.is_symlink():
         print(f"Error: Destination '{dest}' already exists.", file=sys.stderr)
         return 1
 
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".brigid-new-") as tmp:
+        staged = Path(tmp) / "project"
+        populate_new_project(args, staged)
+        if dest.exists():
+            raise ValueError(f"Destination appeared during creation: {dest}")
+        staged.rename(dest)
+
+    cls_name = TEMPLATES[tpl]["cls"]
+    mode_label = "linked (TEXMFHOME)" if args.linked else f"standalone (amalgamated {cls_name}.cls)"
+    print(f"Created {mode_label} '{tpl}' project at: {dest}")
+    return 0
+
+
+def populate_new_project(args: argparse.Namespace, dest: Path) -> None:
+    tpl = args.template
     src = TEMPLATES_DIR / tpl
     pdf_outputs = generated_pdfs(src)
     shutil.copytree(src, dest)
@@ -368,12 +402,17 @@ def cmd_new(args: argparse.Namespace) -> int:
     if args.title:
         updates["title"] = args.title
     if args.author:
-        updates["author" if cls_name != "brigid-cv" else "name"] = args.author
+        author_key = {"brigid-cv": "name", "brigid-poster": "authors"}.get(cls_name, "author")
+        updates[author_key] = args.author
     if args.author_id and cls_name == "brigid":
         updates["author id"] = args.author_id
     if args.bib and cls_name == "brigid":
         updates["bib engine"] = args.bib
-    if args.modules and cls_name == "brigid":
+        # Do not inherit a template's explicit style from the other engine.
+        updates["bib style"] = ""
+    if getattr(args, "bib_style", None):
+        updates["bib style"] = args.bib_style
+    if args.modules is not None and cls_name == "brigid":
         updates["modules"] = args.modules
     if args.institution:
         inst = INSTITUTIONS[args.institution]
@@ -387,10 +426,6 @@ def cmd_new(args: argparse.Namespace) -> int:
                 updates["institute"] = inst["institute"]
 
     update_params_file(dest / "params.tex", updates)
-
-    mode_label = "linked (TEXMFHOME)" if args.linked else f"standalone (amalgamated {cls_name}.cls)"
-    print(f"Created {mode_label} '{tpl}' project at: {dest}")
-    return 0
 
 
 def cmd_vendor(args: argparse.Namespace) -> int:
@@ -426,7 +461,7 @@ def cmd_zip(args: argparse.Namespace) -> int:
                 bib=None, modules=None, institution=None, no_oleafly=True,
             )
             cmd_new(ns)
-            _zip_directory(export_dir, out_zip)
+            _zip_directory(export_dir, out_zip, filter_pdf_outputs=False)
     else:
         src_dir = Path(target).resolve()
         if not src_dir.is_dir():
@@ -437,16 +472,18 @@ def cmd_zip(args: argparse.Namespace) -> int:
             staged = Path(tmp) / "project"
             stage_project(src_dir, staged, out_zip)
             ensure_standalone(staged, cls_name)
-            _zip_directory(staged, out_zip)
+            _zip_directory(staged, out_zip, filter_pdf_outputs=False)
 
     print(f"Created bundle archive: {out_zip}")
     return 0
 
 
-def _zip_directory(src_dir: Path, out_zip: Path) -> None:
+def _zip_directory(src_dir: Path, out_zip: Path, *, filter_pdf_outputs: bool = True) -> None:
     src_dir = src_dir.resolve()
     out_zip = out_zip.resolve()
-    pdf_outputs = generated_pdfs(src_dir)
+    # Staging already filtered PDFs using the original recorder files. Do not
+    # guess again after those recorder files have been removed.
+    pdf_outputs = generated_pdfs(src_dir) if filter_pdf_outputs else set()
     # Snapshot before creating the temporary archive, and exclude even an old
     # destination archive located inside the source directory.
     files = []
@@ -469,7 +506,7 @@ def _zip_directory(src_dir: Path, out_zip: Path) -> None:
 
 
 def cmd_doctor(_: argparse.Namespace) -> int:
-    binaries = ["pdflatex", "lualatex", "xelatex", "latexmk", "bibtex", "biber", "oleafly-cli", "inkscape", "pygmentize", "pdftoppm"]
+    binaries = ["kpsewhich", "pdflatex", "lualatex", "xelatex", "latexmk", "bibtex", "biber", "oleafly-cli", "inkscape", "pygmentize", "pdftoppm"]
     packages = ["tcolorbox.sty", "tcbposter.code.tex", "pgfplots.sty", "pgfplotstable.sty", "cleveref.sty", "svg.sty", "minted.sty", "siunitx.sty", "biblatex.sty", "algorithm.sty", "lineno.sty", "qrcode.sty", "luaotfload-main.lua"]
 
     print("Binaries:")
@@ -479,73 +516,110 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         print(f"  {b:<14} {status}")
 
     print("\nLaTeX Packages / Libraries:")
+    if not shutil.which("kpsewhich"):
+        print("  SKIP: package checks require kpsewhich. Install a TeX distribution and retry.")
+        return 1
     for pkg in packages:
         res = subprocess.run(["kpsewhich", pkg], capture_output=True, text=True)
         loc = res.stdout.strip()
-        status = "PASS" if loc else "WARN (missing — guarded fallback active)"
+        status = "PASS" if loc else "WARN (missing; documents using this feature may fail)"
         print(f"  {pkg:<20} {status}")
     return 0
 
 
+def audit_build_log(project: Path, strict: bool) -> list[str]:
+    log_path = project / "main.log"
+    if not log_path.exists():
+        return ["main.log was not produced"]
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    errors = []
+    if re.search(r"Undefined control sequence|Fatal error|There were undefined (?:references|citations)|(?:Citation|Reference)[^\n]*undefined|Missing character:", text):
+        errors.append("undefined references/citations, missing characters, or LaTeX errors")
+    overfulls = [line for line in text.splitlines() if "Overfull " in line]
+    if overfulls:
+        print(f"[{'FAIL' if strict else 'WARN'}] {project.name}: {len(overfulls)} overfull box warning(s)")
+        if strict:
+            errors.append("overfull boxes in strict mode")
+    return errors
+
+
 def cmd_check(args: argparse.Namespace) -> int:
-    targets = args.templates if args.templates else list(TEMPLATES.keys())
-    failures = 0
-
+    targets = list(dict.fromkeys(args.templates or TEMPLATES))
+    failures = passed = skipped = 0
+    valid_targets = []
     for tpl in targets:
-        tpl_dir = TEMPLATES_DIR / tpl
-        if not tpl_dir.is_dir():
-            print(f"[FAIL] Unknown template: {tpl}", file=sys.stderr)
+        if tpl not in TEMPLATES:
+            print(f"[FAIL] Unknown template: {tpl}")
             failures += 1
-            continue
+        else:
+            valid_targets.append(tpl)
+    if not shutil.which("latexmk"):
+        print("[FAIL] latexmk is missing. Install latexmk and a TeX distribution before running checks.")
+        print(f"Summary: 0 passed, {failures + 1} failed, {len(valid_targets)} skipped")
+        return 1
+    oleafly = shutil.which("oleafly-cli") if args.oleafly else None
+    if args.oleafly and not oleafly:
+        skipped = len(valid_targets)
+        print(f"[SKIP] {skipped} requested Oleafly checks: oleafly-cli is missing. Install it or omit --oleafly.")
 
-        print(f"==> Checking {tpl}...")
-        res = subprocess.run(
-            ["latexmk", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-            cwd=tpl_dir,
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            print(f"[FAIL] {tpl} failed to compile:\n{res.stdout[-1200:]}\n{res.stderr}", file=sys.stderr)
-            failures += 1
-            continue
-
-        log_path = tpl_dir / "main.log"
-        if log_path.exists():
-            log_text = log_path.read_text(encoding="utf-8", errors="replace")
-            if re.search(r"(Undefined control sequence|Fatal error|There were undefined references)", log_text):
-                print(f"[FAIL] {tpl} has undefined references or fatal errors in main.log", file=sys.stderr)
+    with tempfile.TemporaryDirectory(prefix="brigid-check-") as tmp:
+        root = Path(tmp)
+        env = os.environ.copy()
+        env.update(TEXMFHOME=str(root / "empty-texmf"), TEXINPUTS="", BIBINPUTS="")
+        for tpl in valid_targets:
+            print(f"==> Checking standalone export: {tpl}...", flush=True)
+            source = root / (tpl + "-source")
+            cmd_new(argparse.Namespace(
+                template=tpl, destination=str(source), linked=True,
+                theme=None, font=None, title=None, author=None, author_id=None,
+                bib=None, modules=None, institution=None, no_oleafly=False,
+            ))
+            archive = root / (tpl + ".zip")
+            cmd_zip(argparse.Namespace(source=str(source), output=str(archive)))
+            project = root / tpl
+            with zipfile.ZipFile(archive) as zf:
+                zf.extractall(project)
+            # Keep integration input free of latexmk output and cached state.
+            integration = root / (tpl + "-oleafly")
+            if oleafly:
+                shutil.copytree(project, integration)
+                write_project_json(integration, f"Brigid {tpl}")
+            shutil.rmtree(source)
+            res = subprocess.run(
+                ["latexmk", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+                cwd=project, env=env, capture_output=True, text=True,
+            )
+            problems = audit_build_log(project, args.strict)
+            if res.returncode or problems:
+                print(f"[FAIL] {tpl}: {'; '.join(problems) or 'compiler returned an error'}\n{res.stdout[-1500:]}\n{res.stderr}")
                 failures += 1
-                continue
-            if args.strict and "Overfull \\hbox" in log_text:
-                overfulls = [ln for ln in log_text.splitlines() if "Overfull \\hbox" in ln]
-                print(f"[WARN] {tpl}: {len(overfulls)} overfull hbox line(s)")
-
-        print(f"[PASS] {tpl}")
-
-    if args.oleafly and shutil.which("oleafly-cli"):
-        sample_checks = ["report", "poster", "notes", "proposal", "cv"]
-        with tempfile.TemporaryDirectory() as tmp:
-            for tpl in sample_checks:
-                if args.templates and tpl not in args.templates:
-                    continue
-                export_dir = Path(tmp) / tpl
-                cmd_new(argparse.Namespace(
-                    template=tpl, destination=str(export_dir), linked=False,
-                    theme=None, font=None, title=None, author=None, author_id=None,
-                    bib=None, modules=None, institution=None, no_oleafly=False,
-                ))
+            else:
+                print(f"[PASS] standalone archive build: {tpl}")
+                passed += 1
+            if oleafly:
                 res = subprocess.run(
-                    ["oleafly-cli", "build", "-C", str(export_dir), "--quiet"],
-                    capture_output=True, text=True,
+                    [oleafly, "--json", "--no-input", "-C", str(integration), "build", "--offline"],
+                    env=env, capture_output=True, text=True,
                 )
-                if res.returncode != 0:
-                    print(f"[FAIL] oleafly-cli build failed for exported {tpl}:\n{res.stdout}\n{res.stderr}", file=sys.stderr)
+                try:
+                    result = json.loads(res.stdout)
+                except json.JSONDecodeError:
+                    result = {"ok": False, "error": {"message": "Invalid JSON result", "hint": res.stdout[-1000:]}}
+                build = result.get("build", {})
+                errors = [item for item in build.get("errors", []) if item.get("kind") == "error"]
+                if res.returncode or not result.get("ok") or not build.get("ok") or errors:
+                    error = result.get("error", {})
+                    print(f"[FAIL] Oleafly {tpl}: {error.get('code', 'build')} {error.get('message', '')} {error.get('hint', '')}\n{res.stderr}")
+                    for item in errors[:3]:
+                        print(f"  {item.get('file', '')}: {item.get('message', '')}")
+                        for hint in item.get("hints", []):
+                            print(f"  Hint: {hint}")
                     failures += 1
                 else:
-                    print(f"[PASS] oleafly-cli standalone build: {tpl}")
-
-    return 1 if failures else 0
+                    print(f"[PASS] Oleafly standalone build: {tpl}")
+                    passed += 1
+    print(f"Summary: {passed} passed, {failures} failed, {skipped} skipped")
+    return 1 if failures or skipped else 0
 
 
 def cmd_gallery(args: argparse.Namespace) -> int:
@@ -585,6 +659,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_new.add_argument("--author")
     p_new.add_argument("--author-id")
     p_new.add_argument("--bib", choices=["natbib", "biblatex"])
+    p_new.add_argument("--bib-style", help="Style name for the selected engine (default: unsrtnat for natbib, numeric for biblatex)")
     p_new.add_argument("--modules", help="Comma-separated list: code,plots,units,algorithms,draft")
     p_new.add_argument("--no-oleafly", action="store_true", help="Skip generating Oleafly project.json")
     p_new.set_defaults(func=cmd_new)
@@ -604,9 +679,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("doctor", help="Check installed LaTeX engines, tools, and packages").set_defaults(func=cmd_doctor)
 
-    p_chk = sub.add_parser("check", help="Locally compile templates and audit logs")
+    p_chk = sub.add_parser("check", help="Compile isolated standalone archives and audit logs")
     p_chk.add_argument("templates", nargs="*", help="Subset of templates to check (default: all)")
-    p_chk.add_argument("--strict", action="store_true", help="Report overfull hbox warnings")
+    p_chk.add_argument("--strict", action="store_true", help="Fail on overfull box warnings")
     p_chk.add_argument("--oleafly", action="store_true", help="Also verify standalone oleafly-cli builds")
     p_chk.set_defaults(func=cmd_check)
 
@@ -620,7 +695,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

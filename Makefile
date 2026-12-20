@@ -1,6 +1,6 @@
 TEMPLATES := assignment report thesis article letter notes proposal poster presentation cv
 
-.PHONY: all clean check doctor gallery install-texmf install-cli export $(TEMPLATES)
+.PHONY: all clean check test test-latex doctor gallery install-texmf install-cli export $(TEMPLATES)
 
 all: $(TEMPLATES)
 
@@ -16,6 +16,12 @@ clean:
 
 check:
 	@python3 scripts/brigid.py check --oleafly
+
+test:
+	@python3 -m unittest scripts.test_brigid -v
+
+test-latex:
+	@python3 -m unittest scripts.test_latex -v
 
 doctor:
 	@python3 scripts/brigid.py doctor

@@ -13,7 +13,7 @@ A clean, modular LaTeX template suite distilled from academic assignments, techn
 
 | Template | Class / Option | Purpose |
 | :--- | :--- | :--- |
-| `templates/assignment` | `\documentclass[assignment]{brigid}` | Coursework & problem sets with `\marks{}` and `show solutions` toggle |
+| `templates/assignment` | `\documentclass[assignment]{brigid}` | Coursework & problem sets with `\points{}` and `show solutions` toggle |
 | `templates/report` | `\documentclass[report]{brigid}` | Technical & project reports with cover page, abstract, acknowledgement, TOC |
 | `templates/thesis` | `\documentclass[thesis]{brigid}` | Multi-chapter theses with declaration, certificate, LOF/LOT, nomenclature, `\includeonly` |
 | `templates/article` | `\documentclass[article]{brigid}` | Papers & chapters with banner header, framed abstract, and `[twocolumn]` spanning mode |
@@ -24,7 +24,7 @@ A clean, modular LaTeX template suite distilled from academic assignments, techn
 | `templates/presentation` | `\documentclass{brigid-slides}` | Metropolis 16:9 Beamer presentations with theme presets & `\source{}` notes |
 | `templates/cv` | `\documentclass{brigid-cv}` | Compact or academic multi-page CV (`cvPublication`, `cvCertificate`, LuaLaTeX fonts) |
 
-## Minimal Usage & Opt-In Modules
+## Configuration & Feature Modules
 
 Every `main.tex` stays free of preamble clutter; configure styling and modules inside `params.tex`:
 
@@ -38,9 +38,13 @@ Every `main.tex` stays free of preamble clutter; configure styling and modules i
 
 - `code`: `code engine = listings | minted` (Pygments syntax highlighting)
 - `plots`: `pgfplots` + `pgfplotstable` CSV ingestion
-- `units`: `siunitx` (`\qty`, `\unit`, `\num` with graceful fallbacks)
+- `units`: `siunitx` (`\qty`, `\unit`, `\num`); without it, only basic two-argument quantities and single-argument units/numbers are provided, with quantities/units used in math mode. Optional arguments, `S` columns, and the full siunitx unit vocabulary require siunitx.
 - `algorithms`: `algorithm` + `algpseudocode` + `cleveref`
 - `draft`: `lineno` line numbers, `[DRAFT]` header tag, and `\BrigidTodo{...}` badges
+
+The current shared class still loads listings, TikZ, and pgfplots by default;
+module selection adds features such as minted and CSV tables. Full dependency
+isolation is planned. Standalone projects bundle Brigid files, not a TeX distribution.
 
 ## Workflow & CLI (`brigid`)
 
@@ -48,6 +52,10 @@ Install links once (symlinks `core/` + `assets/` into `TEXMFHOME` and `brigid` o
 ```bash
 ./scripts/brigid install --cli
 ```
+
+Installation requires `kpsewhich` and preserves existing links to this checkout.
+It refuses to replace other files, directories, or symlinks; move conflicting
+targets aside explicitly before installing.
 
 Create an independent external project anywhere on disk:
 ```bash
@@ -73,9 +81,55 @@ when needed. `vendor` uses the same preservation rules. External file symlinks
 and directory symlinks must be replaced with regular project inputs before export.
 Archives are replaced only after a new ZIP has been written successfully.
 
+CLI options are checked for the selected template before creation. Fonts,
+bibliography options, modules, and author IDs apply to the shared `brigid` class.
+Use `--author` for CV names and poster authors; CVs do not accept `--title` or
+`--institution`. Supported themes are:
+
+| Class | Themes |
+| :--- | :--- |
+| Shared documents and posters | classic, navy, crimson, forest, slate |
+| Presentations | navy, crimson, forest, slate |
+| CVs | darkgray, navy, crimson, slate |
+
+Creation options are appended as a labeled override block in `params.tex`,
+preserving the template's original LaTeX values. Edit that final block to change
+an override. Metadata arguments accept LaTeX source, so escape special characters
+such as `&` as `\&`. Failed creation does not leave a partial destination.
+
+`--bib natbib` selects the `unsrtnat` default; `--bib biblatex` selects `numeric`
+and requires BibLaTeX and Biber. Use `--bib-style <name>` to override the style.
+In `params.tex`, leave `bib style = {}` to select the engine's default. Existing
+explicit styles are retained unless the CLI engine option resets them. Style
+availability is resolved by the selected build toolchain; missing BibLaTeX is
+reported as an error rather than silently changing engines.
+
 Run local checks & diagnostics:
 ```bash
 brigid doctor
+brigid check
 brigid check --oleafly
 brigid gallery
 ```
+
+`check` builds fresh ZIP exports of linked templates in temporary directories,
+with `TEXMFHOME`, `TEXINPUTS`, and `BIBINPUTS` isolated from user project settings.
+It leaves repository previews untouched. The output reports passed, failed, and
+skipped checks. `--strict` makes overfull boxes fail; undefined references,
+citations, missing characters, and compiler errors fail in either mode.
+
+`--oleafly` additionally checks every selected template through Oleafly's JSON
+interface in offline mode. A requested but unavailable integration returns a
+nonzero exit status. Oleafly can select a separate TeX distribution from your
+shell; if its bundled distribution lacks packages, configure a complete one.
+For example, on a system with `/usr/bin/latexmk`:
+
+```bash
+OLEAFLY_LATEXMK=/usr/bin/latexmk brigid check --oleafly
+make test        # Python CLI regression tests
+make test-latex  # Local TeX integration tests (requires TeX tools)
+```
+
+The TeX tests verify real PDF input/attachment exports and bibliography behavior.
+If BibLaTeX is absent, they verify the missing-package diagnostic; this does not
+count as verification of a successful BibLaTeX/Biber build.

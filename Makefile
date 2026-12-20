@@ -1,7 +1,6 @@
-TEMPLATES := assignment report thesis article letter presentation cv
-TEXMFHOME := $(shell kpsewhich -var-value TEXMFHOME)
+TEMPLATES := assignment report thesis article letter notes proposal poster presentation cv
 
-.PHONY: all clean install-texmf export $(TEMPLATES)
+.PHONY: all clean check doctor gallery install-texmf install-cli export $(TEMPLATES)
 
 all: $(TEMPLATES)
 
@@ -15,11 +14,20 @@ clean:
 	done
 	@rm -rf _preview
 
+check:
+	@python3 scripts/brigid.py check --oleafly
+
+doctor:
+	@python3 scripts/brigid.py doctor
+
+gallery:
+	@python3 scripts/brigid.py gallery
+
 install-texmf:
-	@mkdir -p "$(TEXMFHOME)/tex/latex/brigid"
-	@ln -sfn "$(CURDIR)/core" "$(TEXMFHOME)/tex/latex/brigid/core"
-	@ln -sfn "$(CURDIR)/assets" "$(TEXMFHOME)/tex/latex/brigid/assets"
-	@echo "Linked Brigid core and assets into $(TEXMFHOME)/tex/latex/brigid"
+	@python3 scripts/brigid.py install
+
+install-cli:
+	@python3 scripts/brigid.py install --cli
 
 export:
-	@./scripts/new-project.sh "$(TEMPLATE)" "$(DEST)"
+	@python3 scripts/brigid.py new "$(TEMPLATE)" "$(DEST)"

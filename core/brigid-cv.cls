@@ -13,6 +13,9 @@
 \RequirePackage{enumitem}
 \RequirePackage{xcolor}
 \RequirePackage{pdfpages}
+\RequirePackage{lastpage}
+\RequirePackage{fancyhdr}
+\RequirePackage[numbers,sort&compress]{natbib}
 \RequirePackage{hyperref}
 \RequirePackage{bookmark}
 
@@ -74,6 +77,8 @@
 \brigid@cdef{github}{}
 \brigid@cdef{linkedin}{}
 \brigid@cdef{theme}{darkgray}
+\brigid@cdef{style}{compact}
+\pgfkeys{/brigid/cv/cv style/.style={/brigid/cv/style=#1}}
 
 \newcommand{\BrigidCVSetup}[1]{%
   \pgfqkeys{/brigid/cv}{#1}%
@@ -108,6 +113,19 @@
       }%
     }%
   }%
+  \ifdefstring{\brigid@cv@style}{academic}{%
+    \pagestyle{fancy}%
+    \fancyhf{}%
+    \renewcommand{\headrulewidth}{0pt}%
+    \fancyfoot[L]{\footnotesize\color{cvMuted}\brigid@cval{name}}%
+    \fancyfoot[R]{\footnotesize\color{cvMuted}\thepage\ / \pageref*{LastPage}}%
+    \thispagestyle{plain}%
+    \fancypagestyle{plain}{%
+      \fancyhf{}%
+      \renewcommand{\headrulewidth}{0pt}%
+      \fancyfoot[R]{\footnotesize\color{cvMuted}\thepage\ / \pageref*{LastPage}}%
+    }%
+  }{}%
   \hypersetup{
     pdftitle={\brigid@cval{name} - CV},
     pdfauthor={\brigid@cval{name}},
@@ -179,6 +197,31 @@
 }{%
   \end{itemize}%
   \vspace{0.4em}%
+}
+
+% Publication entry: \cvPublication{Journal/Venue}{Publisher}{Date}{Citation}{Title}{URL/DOI}
+\newcommand{\cvPublication}[6]{%
+  \noindent\textbf{\color{cvText}#1}\ifstrempty{#2}{}{, #2} \hfill \textit{#3}%
+  \begin{itemize}[leftmargin=1.2em, itemsep=1pt, topsep=2pt, parsep=0pt, label=\textbullet]
+    \item #4.\\ \textit{#5}.\\ \url{#6}
+  \end{itemize}%
+  \vspace{0.25em}%
+}
+
+% Certificate entry: \cvCertificate{Name}{Issuer}{Date}{URL}{Link/ID Label}
+\newcommand{\cvCertificate}[5]{%
+  \noindent\textbf{\color{cvText}#1}\ifstrempty{#3}{}{ \hfill \textit{#3}}\par
+  \noindent{\small #2}\ifstrempty{#4}{}{\hfill\href{#4}{\texttt{#5}}}\par
+  \vspace{0.3em}%
+}
+
+% Optional BibTeX publication list for multi-page academic CVs
+\newcommand{\BrigidCVPublications}[2][unsrtnat]{%
+  \begingroup
+  \renewcommand{\section}[2]{}%
+  \bibliographystyle{#1}%
+  \bibliography{#2}%
+  \endgroup
 }
 
 % External PDF attachments (mirrors base/Curriculum_Vitae/_PostAppend.tex)

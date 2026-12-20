@@ -1,0 +1,13 @@
+{
+  "name": "Brigid Notes",
+  "main_doc": "main.tex",
+  "engine": "latexmk",
+  "color": "",
+  "kind": "",
+  "exports": [],
+  "hidden": false,
+  "forked_from": null,
+  "checkpoints": {
+    "mode": "engine_dependencies"
+  }
+}

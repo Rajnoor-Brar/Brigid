@@ -6,6 +6,7 @@
 \RequirePackage{mathtools}
 \RequirePackage{bm}
 \RequirePackage{amsthm}
+\RequirePackage{environ}
 \RequirePackage[nameinlink,noabbrev]{cleveref}
 
 % ---------------- Clean Physics & Math Helpers (conflict-free) ----------------
@@ -73,4 +74,27 @@
   \newtheorem{example}[theorem]{Example}
   \theoremstyle{brigidremark}
   \newtheorem*{remark}{Remark}
+}
+
+% ---------------- Assignment & Notes Helpers ----------------
+% Right-aligned point badge: \points{10} -> [10 pts]
+\newcommand{\points}[1]{\hfill{\small\bfseries\color{brigidMuted}[#1~pts]}}
+
+% Toggleable solution environment controlled by `show solutions = true | false`
+\NewEnviron{solution}{%
+  \ifbool{brigid@b@show solutions}{%
+    \begin{tcolorbox}[
+      enhanced,
+      breakable,
+      colback=brigidBg,
+      colframe=brigidRule,
+      boxrule=0.4pt,
+      leftrule=2pt,
+      arc=0pt,
+      left=9pt, right=9pt, top=6pt, bottom=6pt,
+      before skip=0.5em, after skip=0.8em
+    ]
+      \textbf{\color{brigidAccentDark}Solution.}\hspace{0.4em}\BODY
+    \end{tcolorbox}
+  }{}%
 }

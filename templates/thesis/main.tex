@@ -2,16 +2,18 @@
 \usepackage{lipsum} % Remove once placeholder text is replaced
 
 \input{params}
+% Uncomment to fast-compile a single chapter during drafting:
+% \includeonly{chapters/02-modeling}
 
 \begin{document}
 \BrigidFrontMatter
 
-\input{chapters/01-introduction}
-\input{chapters/02-modeling}
-\input{chapters/03-results}
+\include{chapters/01-introduction}
+\include{chapters/02-modeling}
+\include{chapters/03-results}
 
 \appendix
-\input{appendices/a-derivations}
+\include{appendices/a-derivations}
 
 \BrigidBackMatter{references}
 \end{document}

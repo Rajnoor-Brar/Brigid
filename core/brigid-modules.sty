@@ -1,0 +1,98 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{brigid-modules}[2026/12/09 Brigid opt-in feature modules]
+
+\RequirePackage{etoolbox}
+
+% Internal module flags
+\newbool{brigid@mod@code}
+\newbool{brigid@mod@plots}
+\newbool{brigid@mod@units}
+\newbool{brigid@mod@algorithms}
+\newbool{brigid@mod@draft}
+
+\newcommand{\brigid@enable@module}[1]{%
+  \edef\brigid@m{\zap@space#1 \@empty}%
+  \ifstrempty{\brigid@m}{}{%
+    \ifcsdef{brigid@mod@\brigid@m true}{%
+      \setbool{brigid@mod@\brigid@m}{true}%
+    }{%
+      \PackageWarning{brigid-modules}{Unknown module '\brigid@m'}%
+    }%
+  }%
+}
+
+% Safe draft todo command (active only when draft mode is enabled)
+\newcommand{\BrigidTodo}[2][TODO]{%
+  \ifbool{brigid@mod@draft}{%
+    \par\noindent
+    \colorbox{brigidAccentSoft}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \small\textbf{\color{brigidAccentDark}[#1]} #2%
+    }}\par\vspace{0.3em}%
+  }{}%
+}
+
+\AtEndPreamble{%
+  % Parse comma-separated `modules = {...}`
+  \expandafter\forcsvlist\expandafter\brigid@enable@module\expandafter{\brigid@v@modules}%
+  \ifbool{brigid@b@draft}{\setbool{brigid@mod@draft}{true}}{}%
+
+  % ---- Module: plots (pgfplotstable for CSV/TSV tables & data plots) ----
+  \ifbool{brigid@mod@plots}{%
+    \IfFileExists{pgfplotstable.sty}{%
+      \RequirePackage{pgfplotstable}%
+      \pgfplotsset{compat=1.18}%
+    }{%
+      \PackageWarning{brigid-modules}{pgfplotstable.sty not found}%
+    }%
+  }{}%
+
+  % ---- Module: units (siunitx with lightweight fallback) ----
+  \ifbool{brigid@mod@units}{%
+    \IfFileExists{siunitx.sty}{%
+      \RequirePackage{siunitx}%
+    }{%
+      \PackageWarning{brigid-modules}{siunitx.sty not found; defining fallback \string\qty/\string\unit/\string\num}%
+      \providecommand{\qty}[2]{##1\,\mathrm{##2}}%
+      \providecommand{\unit}[1]{\mathrm{##1}}%
+      \providecommand{\num}[1]{##1}%
+    }%
+  }{}%
+
+  % ---- Module: algorithms (algorithm + algpseudocode) ----
+  \ifbool{brigid@mod@algorithms}{%
+    \IfFileExists{algorithm.sty}{%
+      \IfFileExists{algpseudocode.sty}{%
+        \RequirePackage{algorithm}%
+        \RequirePackage{algpseudocode}%
+        \@ifpackageloaded{cleveref}{%
+          \crefname{algorithm}{Algorithm}{Algorithms}%
+          \Crefname{algorithm}{Algorithm}{Algorithms}%
+        }{}%
+      }{%
+        \PackageWarning{brigid-modules}{algpseudocode.sty not found}%
+      }%
+    }{%
+      \PackageWarning{brigid-modules}{algorithm.sty not found}%
+    }%
+  }{}%
+
+  % ---- Module: code (optional minted Pygments support) ----
+  \ifbool{brigid@mod@code}{%
+    \brigid@ifmatch{code engine}{minted}{%
+      \IfFileExists{minted.sty}{%
+        \RequirePackage{minted}%
+      }{%
+        \PackageWarning{brigid-modules}{minted.sty not found; using listings}%
+      }%
+    }{}%
+  }{}%
+
+  % ---- Module: draft (lineno + subtle draft banner in header) ----
+  \ifbool{brigid@mod@draft}{%
+    \IfFileExists{lineno.sty}{%
+      \RequirePackage{lineno}%
+      \linenumbers
+    }{}%
+    \fancyhead[C]{\footnotesize\sffamily\color{brigidMuted}[DRAFT -- \today]}%
+  }{}%
+}

@@ -33,7 +33,8 @@
   captionpos=b,
   keepspaces=true,
   numbers=left,
-  numbersep=5pt,
+  numbersep=6pt,
+  xleftmargin=14pt,
   showspaces=false,
   showstringspaces=false,
   showtabs=false,
@@ -90,4 +91,19 @@
   before skip=0.8em, after skip=0.8em,
   title={\textcolor{brigidAccentDark}{\bfseries #1}},
   attach title to upper={\par\vspace{3pt}}
+}
+
+% Compact formula card for lecture notes & cheat sheets
+\newtcolorbox{formulabox}[1][]{%
+  enhanced,
+  breakable,
+  colback=brigidBg,
+  colframe=brigidRule,
+  boxrule=0.4pt,
+  leftrule=2pt,
+  arc=1pt,
+  left=7pt, right=7pt, top=5pt, bottom=5pt,
+  before skip=0.4em, after skip=0.5em,
+  fontupper=\small,
+  #1
 }

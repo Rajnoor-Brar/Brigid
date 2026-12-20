@@ -49,7 +49,7 @@
 % ---------------- Abstract ----------------
 \newcommand{\BrigidAbstract}[1][]{%
   \brigid@ifmatch{doc-class}{article}{%
-    % Compact framed abstract for articles
+    % Compact framed abstract for articles (non-breakable so it works inside \twocolumn[...])
     \begin{tcolorbox}[
       enhanced, colback=brigidBg, colframe=brigidAccent,
       leftrule=2.5pt, boxrule=0pt,
@@ -65,17 +65,30 @@
       }{}%
     \end{tcolorbox}
   }{%
-    \clearpage
-    \brigid@fmheading{Abstract}
-    \brigid@inputor{#1}{abstract file}{\brigid@val{abstract}}
-    \brigid@ifnotempty{keywords}{%
-      \par\vspace{1.4em}
-      \begin{center}
-        {\large\bfseries\color{brigidAccentDark}Keywords}
-      \end{center}
-      \vspace{0.2em}
-      \noindent{\normalsize\brigid@val{keywords}\par}
-    }{}%
+    \brigid@ifmatch{doc-class}{proposal}{%
+      \begin{tcolorbox}[
+        enhanced, colback=brigidBg, colframe=brigidRule,
+        leftrule=2pt, boxrule=0.4pt,
+        arc=1pt, left=10pt, right=10pt, top=8pt, bottom=8pt,
+        before skip=0.4em, after skip=1.0em
+      ]
+        {\small\bfseries\color{brigidAccentDark}Executive Summary}\par\vspace{0.3em}
+        \small
+        \brigid@inputor{#1}{abstract file}{\brigid@val{abstract}}
+      \end{tcolorbox}
+    }{%
+      \clearpage
+      \brigid@fmheading{Abstract}
+      \brigid@inputor{#1}{abstract file}{\brigid@val{abstract}}
+      \brigid@ifnotempty{keywords}{%
+        \par\vspace{1.4em}
+        \begin{center}
+          {\large\bfseries\color{brigidAccentDark}Keywords}
+        \end{center}
+        \vspace{0.2em}
+        \noindent{\normalsize\brigid@val{keywords}\par}
+      }{}%
+    }%
   }%
 }
 
@@ -176,37 +189,47 @@
 
 % ---------------- Orchestrated Frontmatter ----------------
 \newcommand{\BrigidFrontMatter}{%
-  \ifbool{brigid@b@show titlepage}{%
-    \BrigidTitle
-    \clearpage
-    \pagenumbering{roman}%
-  }{%
-    \BrigidTitle
-  }%
-  \begingroup
-  \setstretch{1.5}%
-  \ifbool{brigid@b@show declaration}{\BrigidDeclaration}{}%
-  \ifbool{brigid@b@show certificate}{\BrigidCertificate}{}%
-  \ifbool{brigid@b@show acknowledgement}{\BrigidAcknowledgement}{}%
-  \ifbool{brigid@b@show validation}{\BrigidValidation}{}%
-  \ifbool{brigid@b@show abstract}{\BrigidAbstract}{}%
-  \ifbool{brigid@b@show toc}{%
-    \clearpage
-    \tableofcontents
-  }{}%
-  \ifbool{brigid@b@show lof}{%
-    \clearpage
-    \listoffigures
-  }{}%
-  \ifbool{brigid@b@show lot}{%
-    \clearpage
-    \listoftables
-  }{}%
-  \endgroup
-  \ifbool{brigid@b@show titlepage}{%
-    \clearpage
-    \pagenumbering{arabic}%
-  }{}%
+  \if@twocolumn
+    \twocolumn[{%
+      \BrigidTitle
+      \ifbool{brigid@b@show abstract}{\BrigidAbstract}{}%
+      \vspace{0.6em}%
+    }]%
+    \thispagestyle{plain}%
+  \else
+    \ifbool{brigid@b@show titlepage}{%
+      \BrigidTitle
+      \clearpage
+      \pagenumbering{roman}%
+    }{%
+      \BrigidTitle
+    }%
+    \begingroup
+    \setstretch{1.5}%
+    \ifbool{brigid@b@show declaration}{\BrigidDeclaration}{}%
+    \ifbool{brigid@b@show certificate}{\BrigidCertificate}{}%
+    \ifbool{brigid@b@show acknowledgement}{\BrigidAcknowledgement}{}%
+    \ifbool{brigid@b@show validation}{\BrigidValidation}{}%
+    \ifbool{brigid@b@show abstract}{\BrigidAbstract}{}%
+    \ifbool{brigid@b@show toc}{%
+      \clearpage
+      \tableofcontents
+    }{}%
+    \ifbool{brigid@b@show lof}{%
+      \clearpage
+      \listoffigures
+    }{}%
+    \ifbool{brigid@b@show lot}{%
+      \clearpage
+      \listoftables
+    }{}%
+    \brigid@ifnotempty{nomenclature file}{\input{\brigid@val{nomenclature file}}}{}%
+    \endgroup
+    \ifbool{brigid@b@show titlepage}{%
+      \clearpage
+      \pagenumbering{arabic}%
+    }{}%
+  \fi
 }
 
 % ---------------- Orchestrated Backmatter ----------------
@@ -231,9 +254,9 @@
 \newenvironment{BrigidNomenclature}[1][Nomenclature]{%
   \clearpage
   \brigid@fmheading{#1}%
-  \noindent\begin{tabularx}{\linewidth}{@{}l X@{}}
+  \noindent\tabularx{\linewidth}{@{}l X@{}}%
 }{%
-  \end{tabularx}%
+  \endtabularx%
 }
 
 % ---------------- External PDF Attachment Helper ----------------

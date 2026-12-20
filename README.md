@@ -66,6 +66,12 @@ the standard `main.pdf` build output and PDFs identified as outputs by LaTeX
 recorder (`.fls`) files, while retaining PDFs also recorded as inputs. Unrecognized
 PDFs are preserved; auxiliary files such as `.synctex.gz` and `.run.xml` are removed.
 The destination ZIP is excluded even when it is inside the project directory.
+Directory exports stage a standalone copy, bundling missing Brigid classes and
+assets without changing the source project. Existing classes, logos, fonts, and
+custom `latexmkrc` commands are preserved; the bundled asset search path is added
+when needed. `vendor` uses the same preservation rules. External file symlinks
+and directory symlinks must be replaced with regular project inputs before export.
+Archives are replaced only after a new ZIP has been written successfully.
 
 Run local checks & diagnostics:
 ```bash

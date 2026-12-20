@@ -8,6 +8,59 @@ from scripts import brigid as cli
 
 
 class TestBrigidCLI(unittest.TestCase):
+    def test_linked_archive_is_standalone_and_leaves_source_untouched(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "linked"
+            self.assertEqual(cli.main(["new", "report", str(src), "--linked"]), 0)
+            custom_config = (src / "latexmkrc").read_text() + "\n$max_repeat = 7;\n"
+            (src / "latexmkrc").write_text(custom_config)
+            (src / "figure.pdf").write_bytes(b"source figure")
+            (src / "assets").mkdir()
+            (src / "assets/iit-mandi.png").write_bytes(b"custom logo")
+            before = {p.relative_to(src): p.read_bytes() for p in src.rglob("*") if p.is_file()}
+            archive = src / "bundle.zip"
+            self.assertEqual(cli.main(["zip", str(src), str(archive)]), 0)
+            after = {p.relative_to(src): p.read_bytes() for p in src.rglob("*") if p.is_file() and p != archive}
+            self.assertEqual(before, after)
+            with zipfile.ZipFile(archive) as zf:
+                names = set(zf.namelist())
+                self.assertIn("brigid.cls", names)
+                self.assertNotIn("bundle.zip", names)
+                self.assertNotIn("project.json", names)
+                self.assertEqual(zf.read("assets/iit-mandi.png"), b"custom logo")
+                self.assertEqual(zf.read("figure.pdf"), b"source figure")
+                self.assertTrue(zf.read("latexmkrc").decode().startswith(custom_config))
+                self.assertIn("./assets//:", zf.read("latexmkrc").decode())
+
+    def test_vendor_preserves_customized_files_and_is_idempotent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            cli.main(["new", "report", str(project)])
+            (project / "brigid.cls").write_text("% locally edited class")
+            (project / "latexmkrc").write_text("$max_repeat = 8;\n")
+            (project / "assets/iit-mandi.png").write_bytes(b"custom logo")
+            cli.main(["vendor", str(project)])
+            config = (project / "latexmkrc").read_text()
+            cli.main(["vendor", str(project)])
+            self.assertEqual((project / "latexmkrc").read_text(), config)
+            self.assertTrue(config.startswith("$max_repeat = 8;\n"))
+            self.assertEqual((project / "brigid.cls").read_text(), "% locally edited class")
+            self.assertEqual((project / "assets/iit-mandi.png").read_bytes(), b"custom logo")
+
+    def test_external_symlink_does_not_replace_existing_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "project"
+            cli.main(["new", "report", str(source), "--linked"])
+            external = root / "external.tex"
+            external.write_text("external content")
+            (source / "linked.tex").symlink_to(external)
+            archive = root / "bundle.zip"
+            archive.write_bytes(b"old archive")
+            with self.assertRaisesRegex(ValueError, "External symlink"):
+                cli.main(["zip", str(source), str(archive)])
+            self.assertEqual(archive.read_bytes(), b"old archive")
+
     def test_new_preserves_pdf_inputs_and_removes_compound_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

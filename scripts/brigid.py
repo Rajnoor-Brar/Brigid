@@ -228,17 +228,61 @@ def write_project_json(dest: Path, name: str) -> None:
     (dest / "project.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def copy_assets_for_class(dest: Path, cls_name: str) -> None:
+def copy_assets_for_class(dest: Path, cls_name: str, *, overwrite: bool = True) -> None:
     """Copy needed logos or fonts into standalone project directory."""
     assets_dest = dest / "assets"
     assets_dest.mkdir(parents=True, exist_ok=True)
     if cls_name == "brigid-cv":
         for f in (ASSETS_DIR / "fonts").glob("*.ttf"):
-            shutil.copy2(f, dest / f.name)
+            if overwrite or not (dest / f.name).exists():
+                shutil.copy2(f, dest / f.name)
     else:
         for f in (ASSETS_DIR / "logos").iterdir():
             if f.is_file():
-                shutil.copy2(f, assets_dest / f.name)
+                if overwrite or not (assets_dest / f.name).exists():
+                    shutil.copy2(f, assets_dest / f.name)
+
+
+def ensure_standalone(project: Path, cls_name: str) -> None:
+    """Fill missing bundled files while preserving existing class/config edits."""
+    cls_file = project / f"{cls_name}.cls"
+    if not cls_file.exists():
+        cls_file.write_text(amalgamate_class(cls_name), encoding="utf-8")
+    copy_assets_for_class(project, cls_name, overwrite=False)
+    config = project / "latexmkrc"
+    if not config.exists():
+        write_latexmkrc(project, cls_name, linked=False)
+    else:
+        # Append, so a preceding user TEXINPUTS assignment cannot erase the
+        # bundled asset path. Preserve custom engine/build commands verbatim.
+        asset_path = "$ENV{'TEXINPUTS'} = './assets//:' . ($ENV{'TEXINPUTS'} // '');"
+        text = config.read_text(encoding="utf-8")
+        if asset_path not in text.splitlines():
+            config.write_text(text + "\n# Brigid bundled assets\n" + asset_path + "\n", encoding="utf-8")
+
+
+def stage_project(source: Path, destination: Path, out_zip: Path) -> None:
+    """Copy shareable inputs; reject links that would copy external files."""
+    pdf_outputs = generated_pdfs(source)
+
+    def copy_directory(directory: Path, target: Path) -> None:
+        target.mkdir()
+        for path in sorted(directory.iterdir()):
+            if path.name in PROJECT_STATE_DIRS or path.resolve() == out_zip:
+                continue
+            if is_build_artifact(path, pdf_outputs) or path.name == "project.json":
+                continue
+            if path.is_symlink():
+                if not path.resolve().is_relative_to(source):
+                    raise ValueError(f"External symlink cannot be bundled: {path}. Copy the intended input into the project first.")
+                if path.is_dir():
+                    raise ValueError(f"Directory symlink cannot be bundled: {path}. Use a regular project directory.")
+            if path.is_dir():
+                copy_directory(path, target / path.name)
+            else:
+                shutil.copy2(path, target / path.name)
+
+    copy_directory(source, destination)
 
 
 def cmd_list(_: argparse.Namespace) -> int:
@@ -352,9 +396,7 @@ def cmd_new(args: argparse.Namespace) -> int:
 def cmd_vendor(args: argparse.Namespace) -> int:
     proj = Path(args.directory).resolve()
     cls_name = detect_class_in_dir(proj)
-    (proj / f"{cls_name}.cls").write_text(amalgamate_class(cls_name), encoding="utf-8")
-    copy_assets_for_class(proj, cls_name)
-    write_latexmkrc(proj, cls_name, linked=False)
+    ensure_standalone(proj, cls_name)
     print(f"Vendored {cls_name}.cls and assets into: {proj}")
     return 0
 
@@ -371,6 +413,8 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
 def cmd_zip(args: argparse.Namespace) -> int:
     target = args.source
     out_zip = Path(args.output).resolve()
+    if out_zip.suffix.lower() != ".zip":
+        raise ValueError("Archive output must have a .zip extension.")
     out_zip.parent.mkdir(parents=True, exist_ok=True)
 
     if target in TEMPLATES:
@@ -388,7 +432,12 @@ def cmd_zip(args: argparse.Namespace) -> int:
         if not src_dir.is_dir():
             print(f"Error: '{target}' is neither a template name nor a directory.", file=sys.stderr)
             return 1
-        _zip_directory(src_dir, out_zip)
+        cls_name = detect_class_in_dir(src_dir)
+        with tempfile.TemporaryDirectory() as tmp:
+            staged = Path(tmp) / "project"
+            stage_project(src_dir, staged, out_zip)
+            ensure_standalone(staged, cls_name)
+            _zip_directory(staged, out_zip)
 
     print(f"Created bundle archive: {out_zip}")
     return 0

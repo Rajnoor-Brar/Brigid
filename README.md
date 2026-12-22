@@ -38,13 +38,20 @@ Every `main.tex` stays free of preamble clutter; configure styling and modules i
 
 - `code`: `code engine = listings | minted` (Pygments syntax highlighting)
 - `plots`: `pgfplots` + `pgfplotstable` CSV ingestion
-- `units`: `siunitx` (`\qty`, `\unit`, `\num`); without it, only basic two-argument quantities and single-argument units/numbers are provided, with quantities/units used in math mode. Optional arguments, `S` columns, and the full siunitx unit vocabulary require siunitx.
+- `units`: `siunitx` (`\qty`, `\unit`, `\num`); if it is missing, builds fail with an installation hint. Explicitly select `units fallback = basic` for limited two-argument quantities and single-argument units/numbers. Optional arguments, `S` columns, and the full siunitx unit vocabulary require siunitx.
 - `algorithms`: `algorithm` + `algpseudocode` + `cleveref`
 - `draft`: `lineno` line numbers, `[DRAFT]` header tag, and `\BrigidTodo{...}` badges
 
-The current shared class still loads listings, TikZ, and pgfplots by default;
-module selection adds features such as minted and CSV tables. Full dependency
-isolation is planned. Standalone projects bundle Brigid files, not a TeX distribution.
+In the shared class, `listings` loads only with `code`, and `pgfplots` /
+`pgfplotstable` load only with `plots`. Common callout boxes use tcolorbox and
+TikZ independently. The showcase templates declare their required modules.
+Missing requested algorithms, minted, or draft packages produce actionable errors.
+Poster and presentation classes retain their own drawing dependencies.
+
+For older documents that used code/plot features implicitly, add
+`module profile = legacy` in `\BrigidSetup`, or migrate to explicit modules.
+See the [compatibility policy](docs/compatibility.md). Standalone projects bundle
+Brigid files, not a TeX distribution.
 
 ## Workflow & CLI (`brigid`)
 
@@ -60,11 +67,12 @@ targets aside explicitly before installing.
 Create an independent external project anywhere on disk:
 ```bash
 # Self-contained (amalgamates brigid*.cls + assets + project.json — ready for oleafly-cli & Overleaf)
-brigid new report ~/Projects/my-report --theme navy --institution iit-mandi --modules units,plots
+brigid new report ~/Projects/my-report --theme navy --institution iit-mandi --modules code,plots
 
 # Or lightweight linked project using TEXMFHOME
 brigid new assignment ~/Courses/hw1 --linked
 brigid vendor ~/Courses/hw1      # Convert linked project to self-contained before sharing
+brigid upgrade ~/Projects/my-report --dry-run --diff
 brigid upgrade ~/Projects/my-report
 brigid zip ~/Projects/my-report report-overleaf.zip
 ```
@@ -80,6 +88,16 @@ custom `latexmkrc` commands are preserved; the bundled asset search path is adde
 when needed. `vendor` uses the same preservation rules. External file symlinks
 and directory symlinks must be replaced with regular project inputs before export.
 Archives are replaced only after a new ZIP has been written successfully.
+ZIP entry order, timestamps, and permissions are normalized for repeatable source
+archives with the same inputs and Python compression implementation.
+
+New projects include a portable `.brigid.json` ownership manifest. Upgrades refresh
+untouched library files, fonts, logos, and generated build configuration. Local
+edits are preserved; conflicting upstream changes stop the entire upgrade before
+any writes. `main.tex`, `params.tex`, bibliography, and authored content are never
+upgrade targets. Older projects can run `vendor` to record recognized library
+files; unmatched custom files remain unowned. See the [upgrade guide](docs/upgrades.md)
+for previews, manual conflict resolution, and interrupted-upgrade recovery.
 
 CLI options are checked for the selected template before creation. Fonts,
 bibliography options, modules, and author IDs apply to the shared `brigid` class.
@@ -91,6 +109,10 @@ Use `--author` for CV names and poster authors; CVs do not accept `--title` or
 | Shared documents and posters | classic, navy, crimson, forest, slate |
 | Presentations | navy, crimson, forest, slate |
 | CVs | darkgray, navy, crimson, slate |
+
+`brigid list --json` exposes the versioned [capability registry](capabilities.json)
+used for CLI option validation. `brigid --version` prints the development/release
+identifier. Shared-class projects also accept `--module-profile explicit|legacy`.
 
 Creation options are appended as a labeled override block in `params.tex`,
 preserving the template's original LaTeX values. Edit that final block to change

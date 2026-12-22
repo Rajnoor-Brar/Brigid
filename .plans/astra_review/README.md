@@ -22,6 +22,7 @@ My recommendation is to finish the reliability work before increasing the public
 | [04 — Feature and expansion recommendations](04_feature_and_expansion_recommendations.md) | Ranked additions, rationale, tradeoffs, and completion criteria |
 | [05 — Roadmap and release criteria](05_roadmap_and_release_criteria.md) | Sequenced implementation work, verification, and release gates |
 | [06 — Phase 1 implementation record](06_phase1_implementation.md) | Delivered reliability fixes, test results, environment limits, and next work |
+| [07 — Phase 2 implementation record](07_phase2_implementation.md) | Optional modules, capability registry, ownership, upgrade recovery, and verification |
 
 ## The decisions I would make now
 

@@ -34,12 +34,15 @@
 
 % Load modular Brigid core packages in safe dependency order
 \RequirePackage{brigid-params}
+% Resolve modules before typography's spacing hooks add vertical material.
+\RequirePackage{brigid-modules}
 \RequirePackage{brigid-typography}
 \RequirePackage{brigid-theme}
 \RequirePackage{brigid-layout}
 \RequirePackage{brigid-math}
+\RequirePackage{brigid-boxes}
 \RequirePackage{brigid-code}
-\RequirePackage{brigid-modules}
+\RequirePackage{brigid-plots}
 \RequirePackage{brigid-title}
 \RequirePackage{brigid-frontmatter}
 \RequirePackage{brigid-letter}

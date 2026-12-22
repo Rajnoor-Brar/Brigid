@@ -16,7 +16,7 @@
     \ifcsdef{brigid@mod@\brigid@m true}{%
       \setbool{brigid@mod@\brigid@m}{true}%
     }{%
-      \PackageWarning{brigid-modules}{Unknown module '\brigid@m'}%
+      \PackageError{brigid-modules}{Unknown module '\brigid@m'}{Choose code, plots, units, algorithms, or draft.}%
     }%
   }%
 }
@@ -34,16 +34,20 @@
 \AtEndPreamble{%
   % Parse comma-separated `modules = {...}`
   \expandafter\forcsvlist\expandafter\brigid@enable@module\expandafter{\brigid@v@modules}%
+  \brigid@ifmatch{module profile}{legacy}{%
+    \setbool{brigid@mod@code}{true}%
+    \setbool{brigid@mod@plots}{true}%
+    \PackageWarning{brigid-modules}{Legacy profile enables code and plots; migrate to explicit modules}%
+  }{%
+    \brigid@ifmatch{module profile}{explicit}{}{%
+      \PackageError{brigid-modules}{Unknown module profile}{Choose explicit or legacy.}%
+    }%
+  }%
   \ifbool{brigid@b@draft}{\setbool{brigid@mod@draft}{true}}{}%
 
   % ---- Module: plots (pgfplotstable for CSV/TSV tables & data plots) ----
   \ifbool{brigid@mod@plots}{%
-    \IfFileExists{pgfplotstable.sty}{%
-      \RequirePackage{pgfplotstable}%
-      \pgfplotsset{compat=1.18}%
-    }{%
-      \PackageWarning{brigid-modules}{pgfplotstable.sty not found}%
-    }%
+    \brigid@loadplots
   }{}%
 
   % ---- Module: units (siunitx with lightweight fallback) ----
@@ -51,10 +55,14 @@
     \IfFileExists{siunitx.sty}{%
       \RequirePackage{siunitx}%
     }{%
-      \PackageWarning{brigid-modules}{siunitx.sty not found; defining fallback \string\qty/\string\unit/\string\num}%
-      \providecommand{\qty}[2]{##1\,\mathrm{##2}}%
-      \providecommand{\unit}[1]{\mathrm{##1}}%
-      \providecommand{\num}[1]{##1}%
+      \brigid@ifmatch{units fallback}{basic}{%
+        \PackageWarning{brigid-modules}{siunitx.sty not found; using explicitly selected basic units}%
+        \providecommand{\qty}[2]{\ensuremath{##1\,\mathrm{##2}}}%
+        \providecommand{\unit}[1]{\ensuremath{\mathrm{##1}}}%
+        \providecommand{\num}[1]{##1}%
+      }{%
+        \PackageError{brigid-modules}{Requested siunitx.sty not found}{Install siunitx or explicitly choose units fallback=basic for limited notation.}%
+      }%
     }%
   }{}%
 
@@ -69,22 +77,27 @@
           \Crefname{algorithm}{Algorithm}{Algorithms}%
         }{}%
       }{%
-        \PackageWarning{brigid-modules}{algpseudocode.sty not found}%
+        \PackageError{brigid-modules}{Requested algpseudocode.sty not found}{Install algorithmicx or disable the algorithms module.}%
       }%
     }{%
-      \PackageWarning{brigid-modules}{algorithm.sty not found}%
+      \PackageError{brigid-modules}{Requested algorithm.sty not found}{Install algorithms or disable the algorithms module.}%
     }%
   }{}%
 
   % ---- Module: code (optional minted Pygments support) ----
   \ifbool{brigid@mod@code}{%
+    \brigid@loadcode
     \brigid@ifmatch{code engine}{minted}{%
       \IfFileExists{minted.sty}{%
         \RequirePackage{minted}%
       }{%
-        \PackageWarning{brigid-modules}{minted.sty not found; using listings}%
+        \PackageError{brigid-modules}{Requested minted.sty not found}{Install minted and its execution dependencies, or select code engine=listings.}%
       }%
-    }{}%
+    }{%
+      \brigid@ifmatch{code engine}{listings}{}{%
+        \PackageError{brigid-modules}{Unknown code engine}{Choose listings or minted.}%
+      }%
+    }%
   }{}%
 
   % ---- Module: draft (lineno + subtle draft banner in header) ----
@@ -92,7 +105,7 @@
     \IfFileExists{lineno.sty}{%
       \RequirePackage{lineno}%
       \linenumbers
-    }{}%
-    \fancyhead[C]{\footnotesize\sffamily\color{brigidMuted}[DRAFT -- \today]}%
+    }{\PackageError{brigid-modules}{Requested lineno.sty not found}{Install lineno or disable the draft module.}}%
+    \AtBeginDocument{\fancyhead[C]{\footnotesize\sffamily\color{brigidMuted}[DRAFT -- \today]}}%
   }{}%
 }

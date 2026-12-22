@@ -26,6 +26,47 @@ class TestLatexWorkflows(unittest.TestCase):
             cwd=directory, env=self.env, capture_output=True, text=True, timeout=120,
         )
 
+    def test_optional_modules_and_legacy_profile(self) -> None:
+        cases = [
+            ("minimal", "", r"\begin{notebox}A shared box.\end{notebox}", False, False),
+            ("code", "modules={code}", "\\begin{lstlisting}\nx = 1\n\\end{lstlisting}", True, False),
+            ("plots", "modules={plots}", r"\begin{tikzpicture}\begin{axis}\addplot coordinates {(0,0) (1,1)};\end{axis}\end{tikzpicture}", False, True),
+            ("legacy", "module profile=legacy", "\\begin{lstlisting}\nx = 1\n\\end{lstlisting}", True, True),
+        ]
+        for name, setup, body, code, plots in cases:
+            with self.subTest(profile=name):
+                project = self.root / name
+                cli.main(["new", "letter", str(project)])
+                (project / "main.tex").write_text(
+                    r"\documentclass[letter]{brigid}\BrigidSetup{" + setup + "}\n"
+                    + r"\begin{document}\makeatletter" + "\n"
+                    + r"\@ifpackageloaded{listings}{\typeout{CODE:YES}}{\typeout{CODE:NO}}" + "\n"
+                    + r"\@ifpackageloaded{pgfplots}{\typeout{PLOTS:YES}}{\typeout{PLOTS:NO}}" + "\n"
+                    + "\\makeatother\n" + body + "\n\\end{document}\n"
+                )
+                result = self.build(project)
+                self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-3000:])
+                log = (project / "main.log").read_text(errors="replace")
+                self.assertIn("CODE:" + ("YES" if code else "NO"), log)
+                self.assertIn("PLOTS:" + ("YES" if plots else "NO"), log)
+
+    def test_modular_source_loading_and_unknown_module_error(self) -> None:
+        project = self.root / "modular"
+        project.mkdir()
+        self.env["TEXINPUTS"] = str(cli.CORE_DIR) + "//:"
+        (project / "main.tex").write_text(
+            r"\documentclass[letter]{brigid}\BrigidSetup{modules=code}\begin{document}" + "\n"
+            + "\\begin{lstlisting}\nx = 1\n\\end{lstlisting}\n\\end{document}\n"
+        )
+        result = self.build(project)
+        self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-3000:])
+        (project / "main.tex").write_text(
+            r"\documentclass[letter]{brigid}\BrigidSetup{modules=typo}\begin{document}Text\end{document}"
+        )
+        result = self.build(project)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unknown module 'typo'", (project / "main.log").read_text(errors="replace"))
+
     def test_bibliography_defaults_and_missing_engine_diagnostic(self) -> None:
         has_biblatex = bool(subprocess.run(
             ["kpsewhich", "biblatex.sty"], capture_output=True, text=True

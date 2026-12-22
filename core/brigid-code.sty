@@ -1,14 +1,9 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{brigid-code}[2026/12/09 Brigid code listings and callout boxes]
+\ProvidesPackage{brigid-code}[2026/12/20 Brigid optional code listings]
 
+% Loaded after params.tex has selected modules.
+\newcommand{\brigid@loadcode}{%
 \RequirePackage{listings}
-\RequirePackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
-\RequirePackage{pgfplots}
-\pgfplotsset{compat=1.18}
-\RequirePackage{tcolorbox}
-\tcbuselibrary{skins,breakable}
-
 % Teach cleveref about listings
 \@ifpackageloaded{cleveref}{%
   \crefname{lstlisting}{Listing}{Listings}%
@@ -47,63 +42,4 @@
 }
 \lstset{style=brigidcode}
 
-% ---------------- Callout & Summary Boxes (understated academic style) ----------------
-\newtcolorbox{brigidbox}[2][]{%
-  enhanced,
-  breakable,
-  colback=brigidBg,
-  colframe=brigidRule,
-  coltitle=brigidAccentDark,
-  fonttitle=\bfseries\small,
-  title={#2},
-  boxrule=0.5pt,
-  leftrule=2pt,
-  arc=1pt,
-  left=10pt, right=10pt, top=7pt, bottom=7pt,
-  before skip=0.8em, after skip=0.8em,
-  #1
-}
-
-\newtcolorbox{notebox}[1][Note]{%
-  enhanced,
-  breakable,
-  colback=brigidBg,
-  colframe=brigidRule,
-  boxrule=0.4pt,
-  leftrule=2pt,
-  arc=0pt,
-  left=10pt, right=10pt, top=6pt, bottom=6pt,
-  before skip=0.7em, after skip=0.7em,
-  title={\textcolor{brigidAccentDark}{\bfseries #1}},
-  attach title to upper={\par\vspace{2pt}},
-  coltitle=brigidAccentDark
-}
-
-\newtcolorbox{keypoint}[1][Key Takeaway]{%
-  enhanced,
-  breakable,
-  colback=brigidAccentSoft,
-  colframe=brigidAccent,
-  boxrule=0.4pt,
-  leftrule=2pt,
-  arc=1pt,
-  left=10pt, right=10pt, top=7pt, bottom=7pt,
-  before skip=0.8em, after skip=0.8em,
-  title={\textcolor{brigidAccentDark}{\bfseries #1}},
-  attach title to upper={\par\vspace{3pt}}
-}
-
-% Compact formula card for lecture notes & cheat sheets
-\newtcolorbox{formulabox}[1][]{%
-  enhanced,
-  breakable,
-  colback=brigidBg,
-  colframe=brigidRule,
-  boxrule=0.4pt,
-  leftrule=2pt,
-  arc=1pt,
-  left=7pt, right=7pt, top=5pt, bottom=5pt,
-  before skip=0.4em, after skip=0.5em,
-  fontupper=\small,
-  #1
 }

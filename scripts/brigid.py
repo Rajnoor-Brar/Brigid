@@ -320,7 +320,7 @@ def ensure_standalone(project: Path, cls_name: str) -> None:
         asset_path = "$ENV{'TEXINPUTS'} = './assets//:' . ($ENV{'TEXINPUTS'} // '');"
         text = config.read_text(encoding="utf-8")
         if asset_path not in text.splitlines():
-            config.write_text(text + "\n# Brigid bundled assets\n" + asset_path + "\n", encoding="utf-8")
+            project_state.atomic_write(config, (text + "\n# Brigid bundled assets\n" + asset_path + "\n").encode("utf-8"))
             if known_config is not None and known_config == previous_config:
                 newly_owned.add("latexmkrc")
     record_project(project, cls_name, mode="standalone", candidates=candidates, newly_owned=newly_owned)
@@ -509,6 +509,8 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
         return 0
     if project_state.project_path(proj, project_state.TRANSACTION).exists():
         raise ValueError("An interrupted upgrade exists. Run upgrade --rollback first.")
+    manifest_path = project_state.project_path(proj, project_state.MANIFEST)
+    manifest_before = manifest_path.read_bytes() if manifest_path.is_file() else None
     manifest = project_state.read_manifest(proj, set(files))
     if not manifest:
         raise ValueError("No Brigid ownership manifest. Run vendor to record known files; custom files will remain unowned.")
@@ -517,6 +519,7 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
     if manifest["mode"] == "linked":
         raise ValueError("Linked projects use TEXMFHOME. Run vendor before upgrading bundled files.")
     managed = dict(manifest["managed_files"])
+    expected_files = {project_state.MANIFEST: project_state.digest(manifest_before) if manifest_before is not None else None}
     changes = {}
     conflicts = []
     for name, content in sorted(files.items()):
@@ -524,6 +527,7 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
         before = managed.get(name)
         current = path.read_bytes() if path.is_file() else None
         current_digest = project_state.digest(current) if current is not None else None
+        expected_files[name] = current_digest
         expected = project_state.digest(content)
         if path.exists() and not path.is_file():
             status = "CONFLICT (not a regular file)"
@@ -559,13 +563,13 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
         return 1
     data = manifest_data(cls_name, "standalone", manifest.get("template"), files, managed)
     encoded = project_state.encode_manifest(data)
-    if (proj / project_state.MANIFEST).read_bytes() != encoded:
+    if manifest_before != encoded:
         changes[project_state.MANIFEST] = encoded
     if args.dry_run:
         print(f"Preview: {len(changes)} file(s) would change. No files written.")
         return 0
     if changes:
-        project_state.update_files(proj, changes, set(files))
+        project_state.update_files(proj, changes, set(files), expected=expected_files)
     print(f"Upgrade complete: {len(changes)} file(s) changed in {proj}")
     return 0
 
@@ -631,7 +635,7 @@ def _zip_directory(src_dir: Path, out_zip: Path, *, filter_pdf_outputs: bool = T
                 info = zipfile.ZipInfo(str(rel), date_time=(1980, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.create_system = 3
-                info.external_attr = (0o100644 << 16)
+                info.external_attr = ((0o100755 if path.stat().st_mode & 0o111 else 0o100644) << 16)
                 zf.writestr(info, path.read_bytes())
         os.replace(archive, out_zip)
 

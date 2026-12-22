@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import tempfile
 from pathlib import Path
 
@@ -35,16 +36,24 @@ def read_manifest(project: Path, allowed: set[str]) -> dict | None:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("schema_version") != 1:
         raise ValueError("Unsupported Brigid manifest schema; no files were changed.")
-    if data.get("mode") not in {"linked", "standalone"} or not isinstance(data.get("class"), str):
+    if not isinstance(data.get("mode"), str) or data["mode"] not in {"linked", "standalone"} or not isinstance(data.get("class"), str):
         raise ValueError("Invalid Brigid manifest project metadata.")
     files = data.get("managed_files")
     if not isinstance(files, dict):
         raise ValueError("Invalid Brigid manifest file list.")
     for name, value in files.items():
-        if name not in allowed or not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
+        if not library_path(name, allowed) or not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
             raise ValueError(f"Invalid or unsupported managed file in manifest: {name}")
         project_path(project, name)
     return data
+
+
+def library_path(name: str, current: set[str]) -> bool:
+    """Accept retired assets in manifests without making them update targets."""
+    path = Path(name)
+    return (name in current or
+            (len(path.parts) == 2 and path.parts[0] == "assets") or
+            (len(path.parts) == 1 and path.suffix.lower() in {".ttf", ".otf"}))
 
 
 def encode_manifest(data: dict) -> bytes:
@@ -53,22 +62,34 @@ def encode_manifest(data: dict) -> bytes:
 
 def atomic_write(path: Path, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=".brigid-write-")
-    try:
-        with os.fdopen(descriptor, "wb") as stream:
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else None
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".brigid-write-") as tmp:
+        replacement = Path(tmp) / "replacement"
+        # Normal creation obeys umask; replacing an existing file retains its mode.
+        with replacement.open("xb") as stream:
+            if mode is not None:
+                os.fchmod(stream.fileno(), mode)
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temp_name, path)
-    finally:
-        Path(temp_name).unlink(missing_ok=True)
+        os.replace(replacement, path)
 
 
-def update_files(project: Path, changes: dict[str, bytes], allowed: set[str]) -> None:
+def update_files(project: Path, changes: dict[str, bytes], allowed: set[str], *,
+                 expected: dict[str, str | None]) -> None:
     """Pre-stage backups and replacements; retain recovery data on interruption."""
     transaction = project_path(project, TRANSACTION)
     if transaction.exists():
         raise ValueError("An interrupted upgrade exists. Run upgrade --rollback before retrying.")
+    captured = {}
+    for name, before in expected.items():
+        if name not in allowed | {MANIFEST}:
+            raise ValueError(f"Unsupported preflight path: {name}")
+        path = project_path(project, name)
+        content = path.read_bytes() if path.is_file() else None
+        if (digest(content) if content is not None else None) != before:
+            raise ValueError(f"File changed after upgrade preflight: {name}; no files were replaced.")
+        captured[name] = content
     journal = {}
     for name, content in changes.items():
         if name not in allowed | {MANIFEST}:
@@ -76,16 +97,17 @@ def update_files(project: Path, changes: dict[str, bytes], allowed: set[str]) ->
         path = project_path(project, name)
         if path.exists() and not path.is_file():
             raise ValueError(f"Managed file is not a regular file: {path}")
-        old = path.read_bytes() if path.exists() else None
+        if name not in captured:
+            raise ValueError(f"Update has no preflight baseline: {name}")
+        old = captured[name]
         journal[name] = {"before": digest(old) if old is not None else None, "after": digest(content)}
     transaction.mkdir()
     try:
         for name, content in changes.items():
-            path = project_path(project, name)
-            if path.exists():
+            if captured[name] is not None:
                 backup = transaction / "before" / name
                 backup.parent.mkdir(parents=True, exist_ok=True)
-                backup.write_bytes(path.read_bytes())
+                backup.write_bytes(captured[name])
             staged = transaction / "after" / name
             staged.parent.mkdir(parents=True, exist_ok=True)
             staged.write_bytes(content)
@@ -119,7 +141,7 @@ def rollback(project: Path, allowed: set[str]) -> None:
         raise ValueError("Invalid recovery journal.")
     restored = {}
     for name, entry in journal.items():
-        if name not in allowed | {MANIFEST} or not isinstance(entry, dict):
+        if (name != MANIFEST and not library_path(name, allowed)) or not isinstance(entry, dict):
             raise ValueError(f"Invalid recovery path: {name}")
         before, after = entry.get("before"), entry.get("after")
         if not isinstance(after, str) or not re.fullmatch(r"[a-f0-9]{64}", after):

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import stat
 import tempfile
 import unittest
 import zipfile
@@ -60,6 +61,79 @@ class TestProjectLifecycle(unittest.TestCase):
         with mock.patch.object(cli, "amalgamate_class", return_value=original + "% upstream update\n"):
             self.assertEqual(cli.main(["upgrade", str(self.project)]), 1)
         self.assertEqual(self.snapshot(), before)
+
+    def test_edit_between_preflight_and_transaction_is_preserved(self) -> None:
+        self.create()
+        original = (self.project / "brigid.cls").read_text()
+        apply_changes = cli.project_state.update_files
+
+        def edit_then_apply(project, changes, allowed, **kwargs):
+            (project / "brigid.cls").write_text(original + "% concurrent local edit\n")
+            return apply_changes(project, changes, allowed, **kwargs)
+
+        with mock.patch.object(cli, "amalgamate_class", return_value=original + "% upstream update\n"), mock.patch.object(cli.project_state, "update_files", side_effect=edit_then_apply), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["upgrade", str(self.project)]), 1)
+        self.assertTrue((self.project / "brigid.cls").read_text().endswith("% concurrent local edit\n"))
+        self.assertFalse((self.project / ".brigid-upgrade").exists())
+
+    def test_manifest_edit_between_preflight_and_transaction_is_preserved(self) -> None:
+        self.create()
+        original = (self.project / "brigid.cls").read_text()
+        apply_changes = cli.project_state.update_files
+        before = self.snapshot()
+
+        def edit_then_apply(project, changes, allowed, **kwargs):
+            (project / ".brigid.json").write_bytes(before[".brigid.json"] + b"\n")
+            return apply_changes(project, changes, allowed, **kwargs)
+
+        with mock.patch.object(cli, "amalgamate_class", return_value=original + "% upstream update\n"), mock.patch.object(cli.project_state, "update_files", side_effect=edit_then_apply), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["upgrade", str(self.project)]), 1)
+        self.assertEqual((self.project / "brigid.cls").read_bytes(), before["brigid.cls"])
+        self.assertEqual((self.project / ".brigid.json").read_bytes(), before[".brigid.json"] + b"\n")
+
+    def test_retired_managed_asset_is_retained_through_upgrade_and_export(self) -> None:
+        self.create()
+        original = (self.project / "brigid.cls").read_text()
+        candidates = cli.library_files("brigid")
+        del candidates["assets/lpu.png"]
+        candidates["brigid.cls"] = (original + "% upstream update\n").encode()
+        retained = (self.project / "assets/lpu.png").read_bytes()
+        with mock.patch.object(cli, "library_files", return_value=candidates):
+            self.assertEqual(cli.main(["upgrade", str(self.project)]), 0)
+            self.assertEqual(cli.main(["vendor", str(self.project)]), 0)
+            archive = self.root / "retired.zip"
+            self.assertEqual(cli.main(["zip", str(self.project), str(archive)]), 0)
+        self.assertEqual((self.project / "assets/lpu.png").read_bytes(), retained)
+        with zipfile.ZipFile(archive) as zf:
+            self.assertEqual(zf.read("assets/lpu.png"), retained)
+            self.assertIn("assets/lpu.png", json.loads(zf.read(".brigid.json"))["managed_files"])
+
+    def test_atomic_replacement_keeps_shared_file_permissions(self) -> None:
+        target = self.root / "shared.cls"
+        target.write_bytes(b"before")
+        target.chmod(0o640)
+        cli.project_state.atomic_write(target, b"after")
+        self.assertEqual(target.read_bytes(), b"after")
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o640)
+
+    def test_failed_vendor_config_replacement_preserves_custom_commands(self) -> None:
+        self.create("--linked")
+        config = self.project / "latexmkrc"
+        config.write_text("$max_repeat = 9;\n")
+        real_replace = cli.project_state.os.replace
+        failed = False
+
+        def fail_config(source, destination):
+            nonlocal failed
+            if Path(destination) == config:
+                failed = True
+                raise OSError("simulated config replacement failure")
+            return real_replace(source, destination)
+
+        with mock.patch.object(cli.project_state.os, "replace", side_effect=fail_config), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["vendor", str(self.project)]), 1)
+        self.assertTrue(failed)
+        self.assertEqual(config.read_text(), "$max_repeat = 9;\n")
 
     def test_custom_assets_and_build_config_conflict_with_changed_upstream(self) -> None:
         for relative in ("assets/iit-mandi.png", "latexmkrc"):
@@ -200,11 +274,23 @@ class TestProjectLifecycle(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         self.assertEqual(data["classes"]["brigid-cv"]["author_key"], "name")
 
+    def test_export_retains_executable_script_permission(self) -> None:
+        self.create()
+        script = self.project / "run.sh"
+        script.write_text("#!/bin/sh\nexit 0\n")
+        script.chmod(0o750)
+        archive = self.root / "script.zip"
+        self.assertEqual(cli.main(["zip", str(self.project), str(archive)]), 0)
+        with zipfile.ZipFile(archive) as zf:
+            self.assertEqual((zf.getinfo("run.sh").external_attr >> 16) & 0o777, 0o755)
+
     def test_deleted_and_unknown_manifest_fields_fail_without_writes(self) -> None:
         self.create()
         path = self.project / ".brigid.json"
         good = path.read_bytes()
-        for data in ([], {"schema_version": 99}, {"schema_version": 1, "mode": "invalid"}):
+        for data in ([], {"schema_version": 99}, {"schema_version": 1, "mode": "invalid"},
+                     {"schema_version": 1, "mode": [], "class": "brigid", "managed_files": {}},
+                     {"schema_version": 1, "mode": {}, "class": "brigid", "managed_files": {}}):
             with self.subTest(data=data):
                 path.write_text(json.dumps(data))
                 before = self.snapshot()

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-import datetime
+import difflib
 import json
 import os
 import re
@@ -15,23 +15,20 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from . import project_state
+else:
+    import project_state
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CORE_DIR = ROOT_DIR / "core"
 TEMPLATES_DIR = ROOT_DIR / "templates"
 ASSETS_DIR = ROOT_DIR / "assets"
 
-TEMPLATES = {
-    "assignment": {"cls": "brigid", "desc": "Coursework & problem sets (compact header, solution/marks toggle)"},
-    "report": {"cls": "brigid", "desc": "Technical/project report (cover page, abstract, acknowledgement, TOC)"},
-    "thesis": {"cls": "brigid", "desc": "Multi-chapter thesis (declaration, certificate, LOF/LOT, nomenclature, appendices)"},
-    "article": {"cls": "brigid", "desc": "Academic paper/chapter (banner header, framed abstract, twocolumn preprint option)"},
-    "letter": {"cls": "brigid", "desc": "Formal/modern/minimal correspondence with signature & enclosures"},
-    "notes": {"cls": "brigid", "desc": "Lecture study notes & multi-column formula cheat sheet"},
-    "proposal": {"cls": "brigid", "desc": "Research proposal / SOP with executive summary & milestone schedule"},
-    "poster": {"cls": "brigid-poster", "desc": "A0/A1/A2 conference poster with multi-column tcolorbox grid & QR badge"},
-    "presentation": {"cls": "brigid-slides", "desc": "Metropolis 16:9 Beamer slides with theme presets & source footnotes"},
-    "cv": {"cls": "brigid-cv", "desc": "Curriculum vitae (CormorantGaramond/Quattrocento on LuaLaTeX; pdfLaTeX fallback)"},
-}
+VERSION = (ROOT_DIR / "VERSION").read_text(encoding="utf-8").strip()
+CAPABILITIES = json.loads((ROOT_DIR / "capabilities.json").read_text(encoding="utf-8"))
+TEMPLATES = CAPABILITIES["templates"]
+CLASS_CAPABILITIES = CAPABILITIES["classes"]
 
 INSTITUTIONS = {
     "iit-mandi": {
@@ -48,15 +45,10 @@ INSTITUTIONS = {
     },
 }
 
-THEMES = ["classic", "navy", "crimson", "forest", "slate", "darkgray"]
-FONTS = ["lmodern", "pagella", "charter", "termes"]
-MODULES = ["code", "plots", "units", "algorithms", "draft"]
-CLASS_THEMES = {
-    "brigid": ["classic", "navy", "crimson", "forest", "slate"],
-    "brigid-poster": ["classic", "navy", "crimson", "forest", "slate"],
-    "brigid-slides": ["navy", "crimson", "forest", "slate"],
-    "brigid-cv": ["darkgray", "navy", "crimson", "slate"],
-}
+CLASS_THEMES = {name: spec["themes"] for name, spec in CLASS_CAPABILITIES.items()}
+THEMES = sorted({theme for themes in CLASS_THEMES.values() for theme in themes})
+FONTS = CAPABILITIES["fonts"]
+MODULES = CAPABILITIES["modules"]
 
 BUILD_ARTIFACTS = {
     ".aux", ".bbl", ".blg", ".fdb_latexmk", ".fls", ".lof", ".log",
@@ -64,7 +56,7 @@ BUILD_ARTIFACTS = {
     ".toc", ".vrb", ".xdv", ".bcf",
 }
 
-PROJECT_STATE_DIRS = {".git", ".oleafly", "__pycache__", "_preview"}
+PROJECT_STATE_DIRS = {".git", ".oleafly", "__pycache__", "_preview", project_state.TRANSACTION}
 
 
 def generated_pdfs(project_dir: Path) -> set[Path]:
@@ -114,8 +106,10 @@ def amalgamate_class(cls_name: str) -> str:
             raise FileNotFoundError(f"Core package not found: {pkg_path}")
 
         lines = [f"% >>> Begin amalgamated {pkg}.sty"]
-        lines.append(f"\\@namedef{{ver@{pkg}.sty}}{{2026/12/09}}")
-        for raw in pkg_path.read_text(encoding="utf-8").splitlines():
+        package_text = pkg_path.read_text(encoding="utf-8")
+        version = re.search(r"(?m)^\\ProvidesPackage\{[^}]+\}\[([^\]]+)\]", package_text)
+        lines.append(f"\\@namedef{{ver@{pkg}.sty}}{{{version.group(1) if version else ''}}}")
+        for raw in package_text.splitlines():
             stripped = raw.strip()
             if stripped.startswith(r"\NeedsTeXFormat") or stripped.startswith(r"\ProvidesPackage"):
                 continue
@@ -127,9 +121,8 @@ def amalgamate_class(cls_name: str) -> str:
         lines.append(f"% <<< End amalgamated {pkg}.sty")
         return lines
 
-    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out_lines = [
-        f"% Brigid Amalgamated Class ({cls_name}.cls) — generated {timestamp}",
+        f"% Brigid Amalgamated Class ({cls_name}.cls) — version {VERSION}",
         "% Self-contained bundle for oleafly-cli, latexmk, tectonic, and Overleaf.",
     ]
     for raw in cls_path.read_text(encoding="utf-8").splitlines():
@@ -172,11 +165,9 @@ def validate_new_options(args: argparse.Namespace) -> None:
     cls_name = TEMPLATES[args.template]["cls"]
     if args.theme and args.theme not in CLASS_THEMES[cls_name]:
         raise ValueError(f"Theme '{args.theme}' is not supported by {args.template}; choose {', '.join(CLASS_THEMES[cls_name])}.")
-    unsupported = []
-    if cls_name != "brigid":
-        unsupported += [name for name in ("font", "author_id", "bib", "bib_style", "modules") if getattr(args, name, None) is not None]
-    if cls_name == "brigid-cv":
-        unsupported += [name for name in ("title", "institution") if getattr(args, name, None) is not None]
+    supported = CLASS_CAPABILITIES[cls_name]["creation_options"]
+    options = ("font", "author_id", "bib", "bib_style", "modules", "module_profile", "title", "institution")
+    unsupported = [name for name in options if getattr(args, name, None) is not None and name not in supported]
     if unsupported:
         flags = ", ".join("--" + name.replace("_", "-") for name in unsupported)
         hint = " Use --author to set a CV name." if cls_name == "brigid-cv" else ""
@@ -254,13 +245,73 @@ def copy_assets_for_class(dest: Path, cls_name: str, *, overwrite: bool = True) 
                     shutil.copy2(f, assets_dest / f.name)
 
 
+def library_files(cls_name: str, *, linked: bool = False) -> dict[str, bytes]:
+    """The only files an upgrade may manage; never includes author content."""
+    if cls_name not in CLASS_CAPABILITIES:
+        raise ValueError(f"Unsupported Brigid class: {cls_name}")
+    with tempfile.TemporaryDirectory(prefix="brigid-library-") as tmp:
+        directory = Path(tmp)
+        write_latexmkrc(directory, cls_name, linked=linked)
+        files = {"latexmkrc": (directory / "latexmkrc").read_bytes()}
+    if not linked:
+        files[f"{cls_name}.cls"] = amalgamate_class(cls_name).encode("utf-8")
+        if cls_name == "brigid-cv":
+            files.update({path.name: path.read_bytes() for path in sorted((ASSETS_DIR / "fonts").glob("*.ttf"))})
+        else:
+            files.update({f"assets/{path.name}": path.read_bytes() for path in sorted((ASSETS_DIR / "logos").iterdir()) if path.is_file()})
+    return files
+
+
+def source_digest(files: dict[str, bytes]) -> str:
+    inventory = {name: project_state.digest(content) for name, content in files.items()}
+    return project_state.digest(project_state.encode_manifest(inventory))
+
+
+def manifest_data(cls_name: str, mode: str, template: str | None, files: dict[str, bytes], managed: dict) -> dict:
+    return {
+        "schema_version": 1, "class": cls_name, "mode": mode, "template": template,
+        "last_tool_version": VERSION, "library_digest": source_digest(files),
+        "managed_files": managed,
+    }
+
+
+def record_project(project: Path, cls_name: str, *, mode: str, template: str | None = None,
+                   candidates: dict[str, bytes] | None = None, newly_owned: set[str] | None = None) -> None:
+    files = candidates if candidates is not None else library_files(cls_name)
+    allowed = set(library_files(cls_name)) if mode == "linked" else set(files)
+    previous = project_state.read_manifest(project, allowed)
+    if previous and previous["class"] != cls_name:
+        raise ValueError("Manifest class does not match main.tex; no ownership changes were made.")
+    managed = dict(previous["managed_files"]) if previous else {}
+    for name, content in files.items():
+        path = project_state.project_path(project, name)
+        if path.is_file() and (path.read_bytes() == content or name in (newly_owned or set())):
+            managed[name] = project_state.digest(path.read_bytes())
+    data = manifest_data(cls_name, mode, template or (previous or {}).get("template"), files, managed)
+    project_state.atomic_write(project / project_state.MANIFEST, project_state.encode_manifest(data))
+
+
 def ensure_standalone(project: Path, cls_name: str) -> None:
     """Fill missing bundled files while preserving existing class/config edits."""
+    candidates = library_files(cls_name)
+    previous = project_state.read_manifest(project, set(candidates))
+    if previous and previous["class"] != cls_name:
+        raise ValueError("Manifest class does not match main.tex.")
+    if project_state.project_path(project, project_state.TRANSACTION).exists():
+        raise ValueError("An interrupted upgrade exists; run upgrade --rollback first.")
+    # Check every managed location before creating anything (including parent links).
+    for name in candidates:
+        path = project_state.project_path(project, name)
+        if path.exists() and not path.is_file():
+            raise ValueError(f"Managed location is not a regular file: {path}")
+    config = project / "latexmkrc"
+    previous_config = project_state.digest(config.read_bytes()) if config.exists() else None
+    known_config = (previous or {}).get("managed_files", {}).get("latexmkrc")
+    newly_owned = set()
     cls_file = project / f"{cls_name}.cls"
     if not cls_file.exists():
         cls_file.write_text(amalgamate_class(cls_name), encoding="utf-8")
     copy_assets_for_class(project, cls_name, overwrite=False)
-    config = project / "latexmkrc"
     if not config.exists():
         write_latexmkrc(project, cls_name, linked=False)
     else:
@@ -270,6 +321,9 @@ def ensure_standalone(project: Path, cls_name: str) -> None:
         text = config.read_text(encoding="utf-8")
         if asset_path not in text.splitlines():
             config.write_text(text + "\n# Brigid bundled assets\n" + asset_path + "\n", encoding="utf-8")
+            if known_config is not None and known_config == previous_config:
+                newly_owned.add("latexmkrc")
+    record_project(project, cls_name, mode="standalone", candidates=candidates, newly_owned=newly_owned)
 
 
 def stage_project(source: Path, destination: Path, out_zip: Path) -> None:
@@ -296,7 +350,10 @@ def stage_project(source: Path, destination: Path, out_zip: Path) -> None:
     copy_directory(source, destination)
 
 
-def cmd_list(_: argparse.Namespace) -> int:
+def cmd_list(args: argparse.Namespace) -> int:
+    if args.json:
+        print(json.dumps({"version": VERSION, **CAPABILITIES}, indent=2))
+        return 0
     print("Templates:")
     for name, info in TEMPLATES.items():
         print(f"  {name:<14} ({info['cls']:<13}) {info['desc']}")
@@ -402,7 +459,7 @@ def populate_new_project(args: argparse.Namespace, dest: Path) -> None:
     if args.title:
         updates["title"] = args.title
     if args.author:
-        author_key = {"brigid-cv": "name", "brigid-poster": "authors"}.get(cls_name, "author")
+        author_key = CLASS_CAPABILITIES[cls_name]["author_key"]
         updates[author_key] = args.author
     if args.author_id and cls_name == "brigid":
         updates["author id"] = args.author_id
@@ -425,7 +482,11 @@ def populate_new_project(args: argparse.Namespace, dest: Path) -> None:
             if cls_name == "brigid-slides":
                 updates["institute"] = inst["institute"]
 
+    if getattr(args, "module_profile", None):
+        updates["module profile"] = args.module_profile
     update_params_file(dest / "params.tex", updates)
+    record_project(dest, cls_name, mode="linked" if args.linked else "standalone",
+                   template=tpl, candidates=library_files(cls_name, linked=args.linked))
 
 
 def cmd_vendor(args: argparse.Namespace) -> int:
@@ -437,11 +498,75 @@ def cmd_vendor(args: argparse.Namespace) -> int:
 
 
 def cmd_upgrade(args: argparse.Namespace) -> int:
+    if args.rollback and (args.dry_run or args.diff):
+        raise ValueError("--rollback cannot be combined with --dry-run or --diff.")
     proj = Path(args.directory).resolve()
     cls_name = detect_class_in_dir(proj)
-    cls_file = proj / f"{cls_name}.cls"
-    cls_file.write_text(amalgamate_class(cls_name), encoding="utf-8")
-    print(f"Upgraded {cls_file} from {CORE_DIR}")
+    files = library_files(cls_name)
+    if args.rollback:
+        project_state.rollback(proj, set(files))
+        print(f"Restored files from interrupted upgrade: {proj}")
+        return 0
+    if project_state.project_path(proj, project_state.TRANSACTION).exists():
+        raise ValueError("An interrupted upgrade exists. Run upgrade --rollback first.")
+    manifest = project_state.read_manifest(proj, set(files))
+    if not manifest:
+        raise ValueError("No Brigid ownership manifest. Run vendor to record known files; custom files will remain unowned.")
+    if manifest["class"] != cls_name:
+        raise ValueError("Manifest class does not match main.tex.")
+    if manifest["mode"] == "linked":
+        raise ValueError("Linked projects use TEXMFHOME. Run vendor before upgrading bundled files.")
+    managed = dict(manifest["managed_files"])
+    changes = {}
+    conflicts = []
+    for name, content in sorted(files.items()):
+        path = project_state.project_path(proj, name)
+        before = managed.get(name)
+        current = path.read_bytes() if path.is_file() else None
+        current_digest = project_state.digest(current) if current is not None else None
+        expected = project_state.digest(content)
+        if path.exists() and not path.is_file():
+            status = "CONFLICT (not a regular file)"
+        elif current_digest == expected:
+            status = "UNCHANGED"
+            managed[name] = expected
+        elif before is not None and current_digest == before:
+            status = "UPDATE"
+            changes[name] = content
+            managed[name] = expected
+        elif current is None and before is None:
+            status = "ADD"
+            changes[name] = content
+            managed[name] = expected
+        elif before == expected and current is not None:
+            status = "PRESERVE (local edit; no upstream change)"
+        else:
+            status = "CONFLICT (locally modified, deleted, or unowned)"
+        print(f"{status}: {name}")
+        if status.startswith("CONFLICT"):
+            conflicts.append(name)
+        if args.diff and current != content:
+            try:
+                old_lines = (current or b"").decode("utf-8").splitlines(keepends=True)
+                new_lines = content.decode("utf-8").splitlines(keepends=True)
+                print("".join(difflib.unified_diff(old_lines, new_lines, fromfile=name, tofile=f"{name} (upstream)")), end="")
+            except UnicodeDecodeError:
+                print(f"Binary file differs: {name}")
+    if cls_name == "brigid":
+        print("Compatibility: older documents may need module profile=legacy, or explicit modules={code,plots} in params.tex.")
+    if conflicts:
+        print("Upgrade stopped before writing files. Review --dry-run --diff, merge local changes manually, then retry.")
+        return 1
+    data = manifest_data(cls_name, "standalone", manifest.get("template"), files, managed)
+    encoded = project_state.encode_manifest(data)
+    if (proj / project_state.MANIFEST).read_bytes() != encoded:
+        changes[project_state.MANIFEST] = encoded
+    if args.dry_run:
+        print(f"Preview: {len(changes)} file(s) would change. No files written.")
+        return 0
+    if changes:
+        project_state.update_files(proj, changes, set(files))
+    print(f"Upgrade complete: {len(changes)} file(s) changed in {proj}")
     return 0
 
 
@@ -468,6 +593,8 @@ def cmd_zip(args: argparse.Namespace) -> int:
             print(f"Error: '{target}' is neither a template name nor a directory.", file=sys.stderr)
             return 1
         cls_name = detect_class_in_dir(src_dir)
+        if project_state.project_path(src_dir, project_state.TRANSACTION).exists():
+            raise ValueError("An interrupted upgrade exists; run upgrade --rollback before exporting.")
         with tempfile.TemporaryDirectory() as tmp:
             staged = Path(tmp) / "project"
             stage_project(src_dir, staged, out_zip)
@@ -501,7 +628,11 @@ def _zip_directory(src_dir: Path, out_zip: Path, *, filter_pdf_outputs: bool = T
         archive = Path(tmp) / "bundle.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for path, rel in files:
-                zf.write(path, arcname=str(rel))
+                info = zipfile.ZipInfo(str(rel), date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.create_system = 3
+                info.external_attr = (0o100644 << 16)
+                zf.writestr(info, path.read_bytes())
         os.replace(archive, out_zip)
 
 
@@ -640,9 +771,12 @@ def cmd_gallery(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="brigid", description="Brigid modular LaTeX suite CLI")
+    parser.add_argument("--version", action="version", version=f"Brigid {VERSION}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("list", help="List available templates, themes, fonts, and modules").set_defaults(func=cmd_list)
+    p_list = sub.add_parser("list", help="List template capabilities")
+    p_list.add_argument("--json", action="store_true", help="Print the versioned capability registry")
+    p_list.set_defaults(func=cmd_list)
 
     p_inst = sub.add_parser("install", help="Link core & assets into TEXMFHOME (and optionally CLI to ~/.local/bin)")
     p_inst.add_argument("--cli", action="store_true", help="Also symlink brigid into ~/.local/bin/brigid")
@@ -661,6 +795,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_new.add_argument("--bib", choices=["natbib", "biblatex"])
     p_new.add_argument("--bib-style", help="Style name for the selected engine (default: unsrtnat for natbib, numeric for biblatex)")
     p_new.add_argument("--modules", help="Comma-separated list: code,plots,units,algorithms,draft")
+    p_new.add_argument("--module-profile", choices=CAPABILITIES["module_profiles"], help="Explicit modules (default) or legacy implicit code/plots")
     p_new.add_argument("--no-oleafly", action="store_true", help="Skip generating Oleafly project.json")
     p_new.set_defaults(func=cmd_new)
 
@@ -670,6 +805,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_up = sub.add_parser("upgrade", help="Refresh amalgamated brigid*.cls in a standalone project")
     p_up.add_argument("directory", nargs="?", default=".")
+    p_up.add_argument("--dry-run", action="store_true", help="Preview changes without writing files")
+    p_up.add_argument("--diff", action="store_true", help="Show text differences against upstream library files")
+    p_up.add_argument("--rollback", action="store_true", help="Restore an interrupted upgrade after verifying no newer edits exist")
     p_up.set_defaults(func=cmd_upgrade)
 
     p_zip = sub.add_parser("zip", help="Package a template or project directory as an Overleaf-ready .zip")

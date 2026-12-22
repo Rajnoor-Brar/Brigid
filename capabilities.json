@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "fonts": [
+    "lmodern",
+    "pagella",
+    "charter",
+    "termes"
+  ],
+  "modules": [
+    "code",
+    "plots",
+    "units",
+    "algorithms",
+    "draft"
+  ],
+  "module_profiles": [
+    "explicit",
+    "legacy"
+  ],
+  "classes": {
+    "brigid": {
+      "themes": [
+        "classic",
+        "navy",
+        "crimson",
+        "forest",
+        "slate"
+      ],
+      "creation_options": [
+        "theme",
+        "author",
+        "title",
+        "institution",
+        "font",
+        "author_id",
+        "bib",
+        "bib_style",
+        "modules",
+        "module_profile"
+      ],
+      "author_key": "author"
+    },
+    "brigid-poster": {
+      "themes": [
+        "classic",
+        "navy",
+        "crimson",
+        "forest",
+        "slate"
+      ],
+      "creation_options": [
+        "theme",
+        "author",
+        "title",
+        "institution"
+      ],
+      "author_key": "authors"
+    },
+    "brigid-slides": {
+      "themes": [
+        "navy",
+        "crimson",
+        "forest",
+        "slate"
+      ],
+      "creation_options": [
+        "theme",
+        "author",
+        "title",
+        "institution"
+      ],
+      "author_key": "author"
+    },
+    "brigid-cv": {
+      "themes": [
+        "darkgray",
+        "navy",
+        "crimson",
+        "slate"
+      ],
+      "creation_options": [
+        "theme",
+        "author"
+      ],
+      "author_key": "name"
+    }
+  },
+  "templates": {
+    "assignment": {
+      "cls": "brigid",
+      "desc": "Coursework & problem sets (compact header, solution/marks toggle)"
+    },
+    "report": {
+      "cls": "brigid",
+      "desc": "Technical/project report (cover page, abstract, acknowledgement, TOC)"
+    },
+    "thesis": {
+      "cls": "brigid",
+      "desc": "Multi-chapter thesis (declaration, certificate, LOF/LOT, nomenclature, appendices)"
+    },
+    "article": {
+      "cls": "brigid",
+      "desc": "Academic paper/chapter (banner header, framed abstract, twocolumn preprint option)"
+    },
+    "letter": {
+      "cls": "brigid",
+      "desc": "Formal/modern/minimal correspondence with signature & enclosures"
+    },
+    "notes": {
+      "cls": "brigid",
+      "desc": "Lecture study notes & multi-column formula cheat sheet"
+    },
+    "proposal": {
+      "cls": "brigid",
+      "desc": "Research proposal / SOP with executive summary & milestone schedule"
+    },
+    "poster": {
+      "cls": "brigid-poster",
+      "desc": "A0/A1/A2 conference poster with multi-column tcolorbox grid & QR badge"
+    },
+    "presentation": {
+      "cls": "brigid-slides",
+      "desc": "Metropolis 16:9 Beamer slides with theme presets & source footnotes"
+    },
+    "cv": {
+      "cls": "brigid-cv",
+      "desc": "Curriculum vitae (CormorantGaramond/Quattrocento on LuaLaTeX; pdfLaTeX fallback)"
+    }
+  }
+}

@@ -278,10 +278,10 @@ class TestBrigidCLI(unittest.TestCase):
             self.assertEqual(cli.main(["vendor", str(linked)]), 0)
             self.assertTrue((linked / "brigid.cls").exists())
 
-            # Upgrade should refresh brigid.cls cleanly
+            # Upgrade preserves a local class edit when upstream is unchanged.
             (linked / "brigid.cls").write_text("% stale", encoding="utf-8")
             self.assertEqual(cli.main(["upgrade", str(linked)]), 0)
-            self.assertIn(r"\ProvidesClass{brigid}", (linked / "brigid.cls").read_text(encoding="utf-8"))
+            self.assertEqual((linked / "brigid.cls").read_text(encoding="utf-8"), "% stale")
 
             # Zip export should bundle cleanly without project.json or .oleafly
             out_zip = tmp_path / "assignment.zip"

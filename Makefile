@@ -18,7 +18,7 @@ check:
 	@python3 scripts/brigid.py check --oleafly
 
 test:
-	@python3 -m unittest scripts.test_brigid -v
+	@python3 -m unittest scripts.test_brigid scripts.test_project_lifecycle -v
 
 test-latex:
 	@python3 -m unittest scripts.test_latex -v
